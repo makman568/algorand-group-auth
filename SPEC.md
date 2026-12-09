@@ -2,13 +2,14 @@
 
 **Status:** draft, version 1 of the group program.
 
-This document specifies a LogicSig program that lets one signature authorize
-every transaction an account sends in an Algorand atomic group, where the
-usual program needs a signature on each. It states what a signer must do for
-the scheme to be sound, what it assumes of the chain and the cryptography, and
-the theorem a Lean proof in this repository establishes: a transaction the
-chain accepts under the program is one the signer approved, exactly as with
-one signature per transaction.
+This document specifies a LogicSig program that signs once per sender per
+group: one signature authorizes every transaction one account sends in an
+Algorand atomic group, where the usual program needs a signature on each.
+Each account in the group that uses the program carries its own signature.
+The document states what a signer must do for the scheme to be sound, what it
+assumes of the chain and the cryptography, and the theorem a Lean proof in
+this repository establishes: a transaction the chain accepts under the program
+is one the signer approved, exactly as with one signature per transaction.
 
 ## Contents
 
@@ -41,7 +42,7 @@ three or more cannot be made at all.
 
 ### 1.2 Idea
 
-One signature covers every transaction the account sends in the group:
+One signature covers every transaction one account sends in the group:
 
 - **The leader,** the account's first transaction in the group, verifies a
   signature over a message that binds its own TxID and the positions of the
@@ -57,6 +58,19 @@ transaction has no earlier one, so it takes the leader path; and with no rekey
 or close-out before a follower, the account's authorizer is the same program
 at the follower as at the leader. So every follower rests on a leader that
 verified the signature, and that signature names the follower's position.
+
+**The unit is one sender in one group.** Leader and follower are roles of one
+account's transactions, decided by their `Sender` alone:
+
+- Two accounts authorized by the same program, or by programs of the same key,
+  each have their own leader, mask and signature in a group: each leader's
+  TxID commits to its own `Sender`. Section 9 says why a signature over the
+  bare group ID would not do.
+- A follower relies only on its own account's leader. The scan and the mask
+  read only positions whose sender is its own.
+- The signature binds the whole group, since the leader's TxID covers the
+  group ID, but it authorizes only its own account's transactions. Other
+  accounts' transactions authorize by their own keys or programs.
 
 ### 1.3 What it costs against one signature per transaction
 
@@ -74,8 +88,10 @@ verified the signature, and that signature names the follower's position.
   the ways section 6 lists.
 - **No partial signing.** The signer signs once for all of the account's
   transactions in the group, so it must approve them together.
-- **A rekey or close-out only as the account's last transaction in the group.**
-  A follower after one is refused.
+- **A rekey or close-out only as the account's last transaction under the
+  program in the group.** A follower after one is refused. A later transaction
+  the account authorizes another way, such as by the new authorizer after a
+  rekey, doesn't run the program.
 - **Checking a follower offline needs the whole group:** its leader, the
   earlier transactions' `RekeyTo` and `CloseRemainderTo`, and the leader's
   message.
@@ -85,9 +101,13 @@ verified the signature, and that signature names the follower's position.
 The key words MUST, MUST NOT, SHOULD and MAY are to be read as in BCP 14
 (RFC 2119, RFC 8174) when they appear in capitals. Positions in a group count
 from 0, as the mask's bits do. `||` is byte concatenation and
-`uint64_be(x)` the eight-byte big-endian encoding of `x`. "Per-transaction
-program" and "group program" are also called v1 and v2, the names the proof
-uses.
+`uint64_be(x)` the eight-byte big-endian encoding of `x`.
+
+*The account* is the `Sender` the transactions in question share; *the
+sender* means the same. *The group program* is the one this document
+specifies, which signs once per sender per group, and *the per-transaction
+program* the usual one, which signs every transaction. The proof calls them
+v2 and v1.
 
 ## 2. Parameters
 
@@ -196,9 +216,10 @@ argument:
    when arguments `0` to `s - 1` verify as `K`'s signature over
    `GM(TxID_i, mask)`.
 
-Leaders and followers are per sender. Two accounts authorized by the same
-program in one group each have their own leader, mask and signature, since
-each leader's TxID commits to its own `Sender`.
+Leaders and followers are per sender (section 1.2): the check groups
+transactions by `Sender` alone, never by authorizer or key. Two accounts
+authorized by the same program in one group each have their own leader, mask
+and signature, since each leader's TxID commits to its own `Sender`.
 
 The scan refuses any `RekeyTo` or `CloseRemainderTo` on an earlier transaction
 from the sender, even one that rekeys the account back to itself or to the
@@ -385,7 +406,9 @@ bookkeeping before any signature:
   the group.
 - **S5, rekeys and close-outs last.** The signer SHOULD refuse a group in which
   a transaction from the sender other than its last rekeys or closes it out.
-  The program refuses it.
+  Any later transaction from that sender that uses the group program fails its
+  scan. One authorized another way, such as by a new authorizer after a rekey,
+  is outside the program and the theorem.
 
 A LogicSig sits outside every TxID and the group ID. Once the signer returns
 the leader's signature, anyone can attach `K`'s public program to any
