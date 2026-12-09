@@ -1,7 +1,7 @@
 # The Lean proof
 
 A Lean 4 proof that the group program in [`SPEC.md`](../SPEC.md), which signs
-once per group per account, gives the same authorization guarantee as one
+once per sender per group, gives the same authorization guarantee as one
 signature per transaction. It needs only core Lean, no Mathlib.
 
 ## What is proved

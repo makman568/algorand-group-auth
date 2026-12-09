@@ -1,4 +1,4 @@
-# One Signature per Group
+# One Signature per Sender per Group
 
 A LogicSig program that lets one signature authorize every transaction an
 Algorand account sends in an atomic group, with a specification, a Lean proof

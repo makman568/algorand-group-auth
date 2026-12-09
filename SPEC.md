@@ -1,4 +1,4 @@
-# One Signature per Group: Group Authorization for Algorand LogicSig Accounts
+# One Signature per Sender per Group: Group Authorization for Algorand LogicSig Accounts
 
 **Status:** draft, version 1 of the group program.
 
@@ -193,7 +193,8 @@ argument:
 2. **Follower.** If there was one, accept.
 3. **Leader.** Otherwise fail if the group holds more than `MAX_GROUP`
    transactions. Then compute the follower mask (section 3) and accept exactly
-   when argument 0 verifies as `K`'s signature over `GM(TxID_i, mask)`.
+   when arguments `0` to `s - 1` verify as `K`'s signature over
+   `GM(TxID_i, mask)`.
 
 Leaders and followers are per sender. Two accounts authorized by the same
 program in one group each have their own leader, mask and signature, since
@@ -322,9 +323,10 @@ one asserts the boolean and then runs its rules. The fragment's labels take
 the `group_auth_` prefix, which the rest of the program MUST NOT use. It uses
 no scratch slots.
 
-**Arguments.** The leader's signature fills arguments `0` to `s - 1`. A
-follower reads none, but passes those `s` slots empty, so a composition's own
-arguments start at `s` at every position.
+**Arguments.** The leader's signature fills arguments `0` to `s - 1`. A plain
+follower needs no arguments; in a composed program, a follower passes those
+`s` slots empty, so the composition's own arguments start at `s` at every
+position.
 
 Other programs MAY implement the check differently. One conforms when it makes
 the same decision at every position (section 8).
@@ -342,8 +344,9 @@ that position is the account's.
   the size check.
 - **Follower** at position `i` with `e` of the earlier positions the
   account's: `9 + 12i + 14e`, at most 399.
-- **Arguments:** the leader carries the signature; a follower carries the
-  signature slots empty and only what a composition's rules read.
+- **Arguments:** the leader carries the signature; a plain follower carries
+  none, and a composed follower carries the signature slots empty plus what
+  its composition's rules read.
 
 So `N` of the account's transactions need one signature, where the
 per-transaction program needs `N`.
@@ -438,7 +441,7 @@ within a group would break the group program and not the per-transaction one.
 
 - a group of more than one transaction carries its group ID, which the chain
   recomputes from its transactions (`ledger/eval/eval.go`,
-  `TestTransactionGroup`);
+  `TransactionGroup`);
 - no transaction appears twice: a TxID already in the block is refused
   (`ledger/eval/eval.go`);
 - each position's program, or native signature, accepts it;

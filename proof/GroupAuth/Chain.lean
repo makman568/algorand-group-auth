@@ -13,7 +13,7 @@ so the hash functions can be modelled symbolically.
 go-algorand's:
 
 * a group of more than one transaction carries a group ID
-  (`ledger/eval/eval.go`, `TestTransactionGroup`);
+  (`ledger/eval/eval.go`, `TransactionGroup`);
 * no transaction appears twice: a TxID already in the block is refused;
 * every position's LogicSig program, or native signature, accepts it;
 * its authorizer is its sender's authorizer in the state the group's earlier
@@ -68,7 +68,7 @@ structure Env where
   /-- Position `i`'s TxID. The model's `Txn` leaves out the `Group` field:
   `txid G i` is the TxID of position `i` with that field set from `G`, the
   group's ID when `G.grouped`, zero otherwise. The chain recomputes a submitted
-  group's ID from its transactions (`TestTransactionGroup`), so a group the chain
+  group's ID from its transactions (`TransactionGroup`), so a group the chain
   accepts agrees with it. -/
   txid : Group → Nat → Msg
   /-- `SHA512/256(tag || txid || uint64_be(mask))`, with `tag` the deployment's

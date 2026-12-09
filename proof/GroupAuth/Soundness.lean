@@ -33,7 +33,7 @@ structure Common (E : Env) (S : Signer E) (K : Key) : Prop where
   covers the transaction's `Group` field, the hash of the group's
   transactions. An ungrouped transaction's TxID covers it alone, so it names
   its group only when that group is the one transaction; the chain refuses an
-  ungrouped group of more than one (`TestTransactionGroup`). -/
+  ungrouped group of more than one (`TransactionGroup`). -/
   txid_cr : ∀ G i G' i', (1 < G.size → G.grouped = true) → (1 < G'.size → G'.grouped = true) →
     i < G.size → i' < G'.size → E.txid G i = E.txid G' i' → G = G' ∧ G.txn i = G'.txn i'
 
