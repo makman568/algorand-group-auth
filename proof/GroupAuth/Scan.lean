@@ -4,7 +4,7 @@ import GroupAuth.Basic
 # The scan loop
 
 `group_auth_loop` in the reference program in `SPEC.md` runs
-first in a v2 program. With a flag (`pushint 0`) and an index (`pushint 0`) on
+first in a perSenderGroup program. With a flag (`pushint 0`) and an index (`pushint 0`) on
 the stack, it walks the positions before `txn GroupIndex` in order. At each
 one whose sender is this transaction's, it asserts that `RekeyTo` is the zero
 address, then that `CloseRemainderTo` is, and sets the flag (`pushint 1`).
@@ -18,7 +18,7 @@ transaction from the sender rekeys or closes, and leaves the flag set exactly
 when there is an earlier one. `scan_branch` states the program's branch on
 the flag in the form the soundness proof reads.
 
-The conformance vectors (`vectors/v2.json`) record the program's decision
+The conformance vectors (`vectors/perSenderGroup.json`) record the program's decision
 at every position of a set of groups (`GroupAuth.Outcome`), so an
 implementation can run its program against them.
 -/

@@ -18,9 +18,10 @@ that no earlier transaction from the account rekeys or closes it.
   reference implementation in TEAL, what a signer must do, the assumptions, the
   theorem, why each guard is needed, and the alternatives considered.
 - **[`proof/`](proof/README.md):** the Lean 4 proof, core Lean only.
-- **[`vectors/v2.json`](vectors/v2.json):** the group program's (v2's)
-  decision at every position of 5,393 groups, generated from the proof's own
-  definitions. `SPEC.md` section 8 says how to check a program against them.
+- **[`vectors/perSenderGroup.json`](vectors/perSenderGroup.json):** the group
+  program's decision at every position of 5,393 groups, generated from the
+  proof's own definitions. `SPEC.md` section 8 says how to check a program
+  against them.
 
 ## The result
 

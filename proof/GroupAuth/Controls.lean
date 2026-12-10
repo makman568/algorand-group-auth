@@ -1,17 +1,17 @@
 import GroupAuth.Witness
 
 /-!
-# v2's assumptions are needed
+# perSenderGroup's assumptions are needed
 
-Each control drops one of the assumptions `v2_sound` uses, keeps every other in
-full, and shows a v2 position the chain accepts and the signer never approved:
+Each control drops one of the assumptions `perSenderGroup_sound` uses, keeps every other in
+full, and shows a perSenderGroup position the chain accepts and the signer never approved:
 
-* `mask_clause_needed`: the mask clause of `V2Signer`;
-* `auth_stable_needed`: `V2Chain.auth_stable`;
+* `mask_clause_needed`: the mask clause of `PerSenderGroupSigner`;
+* `auth_stable_needed`: `PerSenderGroupChain.auth_stable`;
 * `grouped_needed`: `accepts.grouped`, a group ID on every group of more than
   one transaction;
 * `distinct_needed`: `accepts.distinct`;
-* `size_guard_needed`: the leader's size check, `G.size ≤ maxGroupV2`.
+* `size_guard_needed`: the leader's size check, `G.size ≤ maxGroup`.
 
 Each reuses `GroupAuth.Witness`'s model, with its own ledger, group or signer.
 -/
@@ -30,14 +30,14 @@ def Sleaders : Signer E where
 /-- A signer that approves each leader but not the positions in its mask leaves
 followers unapproved. -/
 theorem mask_clause_needed :
-    Common E Sleaders 0 ∧ V2Chain E ∧
+    Common E Sleaders 0 ∧ PerSenderGroupChain E ∧
       (∀ m, Sleaders.signed 0 m →
         (∃ G l M, (1 < G.size → G.grouped = true) ∧ l < G.size ∧
           m = E.groupMsg (E.txid G l) M ∧ Sleaders.approved 0 G l) ∨
         ∀ t M, m ≠ E.groupMsg t M) ∧
-      E.accepts s0 G0 L0 ∧ 1 < G0.size ∧ L0 1 = .lsig (.v2 0 0) 0 ∧
+      E.accepts s0 G0 L0 ∧ 1 < G0.size ∧ L0 1 = .lsig (.perSenderGroup 0 0) 0 ∧
       ¬ Sleaders.approved 0 G0 1 := by
-  refine ⟨⟨common.unforgeable, common.txid_cr⟩, v2chain signed0, ?_, accepted, by decide, rfl,
+  refine ⟨⟨common.unforgeable, common.txid_cr⟩, perSenderGroupChain signed0, ?_, accepted, by decide, rfl,
     fun ⟨_, _, h⟩ => by omega⟩
   intro m ⟨_, hm⟩
   refine Or.inl ?_
@@ -48,9 +48,9 @@ theorem mask_clause_needed :
 
 /-! ## A stable authorizer -/
 
-/-- A ledger that moves account 40 onto key 0's plain v2 program with no rekey. -/
+/-- A ledger that moves account 40 onto key 0's plain perSenderGroup program with no rekey. -/
 def driftStep (s : Addr → Addr) (_ : Group) (_ : Nat) : Addr → Addr := fun a =>
-  if a = 40 then progAddr (.v2 0 0) else s a
+  if a = 40 then progAddr (.perSenderGroup 0 0) else s a
 
 /-- The model on that ledger, in which `K` verifies nothing. -/
 abbrev Edrift : Env := env driftStep fun _ _ => False
@@ -71,20 +71,20 @@ def s1 (a : Addr) : Addr := a
 
 def L1 : Nat → Auth
   | 0 => .native 40
-  | _ => .lsig (.v2 0 0) 0
+  | _ => .lsig (.perSenderGroup 0 0) 0
 
 /-- If an account's authorizer can move with no rekey, a native transaction
 can stand in for the leader. -/
 theorem auth_stable_needed :
-    Common Edrift Snone 0 ∧ V2Signer Edrift Snone 0 ∧
+    Common Edrift Snone 0 ∧ PerSenderGroupSigner Edrift Snone 0 ∧
       (∀ t M t' M', Edrift.groupMsg t M = Edrift.groupMsg t' M' → t = t' ∧ M = M') ∧
       (∀ p q, Edrift.progAddr p = Edrift.progAddr q → p = q) ∧
       (∀ p, ¬ Edrift.nativeOk (Edrift.progAddr p)) ∧
       (∀ p, ¬ Edrift.isApp (Edrift.progAddr p)) ∧
       (∀ a, Edrift.nativeOk a → ¬ Edrift.isApp a) ∧
-      Edrift.accepts s1 G1 L1 ∧ 1 < G1.size ∧ L1 1 = .lsig (.v2 0 0) 0 ∧
+      Edrift.accepts s1 G1 L1 ∧ 1 < G1.size ∧ L1 1 = .lsig (.perSenderGroup 0 0) 0 ∧
       ¬ Snone.approved 0 G1 1 := by
-  have hch := v2chain fun _ _ => False
+  have hch := perSenderGroupChain fun _ _ => False
   refine ⟨⟨fun _ _ h => (of_decide_eq_true (p := False) h).elim, env_txid_cr _ _⟩,
     ⟨fun _ h => Or.inr fun _ _ => h.elim⟩, hch.groupMsg_inj, hch.progAddr_inj,
     hch.native_not_prog, hch.prog_not_app, hch.native_not_app, ?_, by decide, rfl, id⟩
@@ -122,7 +122,7 @@ def Slone : Signer Elone where
   signed := signedLone
 
 def Lbad : Nat → Auth
-  | 0 => .lsig (.v2 0 0) 0
+  | 0 => .lsig (.perSenderGroup 0 0) 0
   | _ => .native 28
 
 theorem Gbad_distinct : ∀ i, i < 2 → ∀ j, j < 2 → Gbad.txn i = Gbad.txn j → i = j := by
@@ -132,14 +132,14 @@ theorem Gbad_distinct : ∀ i, i < 2 → ∀ j, j < 2 → Gbad.txn i = Gbad.txn 
 for the transaction sent alone is accepted inside a larger group the signer
 never approved. -/
 theorem grouped_needed :
-    Common Elone Slone 0 ∧ V2Chain Elone ∧ V2Signer Elone Slone 0 ∧
+    Common Elone Slone 0 ∧ PerSenderGroupChain Elone ∧ PerSenderGroupSigner Elone Slone 0 ∧
       (∀ i j, i < Gbad.size → j < Gbad.size → Gbad.txn i = Gbad.txn j → i = j) ∧
       (∀ i, i < Gbad.size → Elone.authAccepts Gbad i (Lbad i) ∧
         Elone.authorizer (Lbad i) = Elone.auth (Elone.stateAt s0 Gbad i) (Gbad.sender i)) ∧
-      1 < Gbad.size ∧ Gbad.grouped = false ∧ Lbad 0 = .lsig (.v2 0 0) 0 ∧
+      1 < Gbad.size ∧ Gbad.grouped = false ∧ Lbad 0 = .lsig (.perSenderGroup 0 0) 0 ∧
       ¬ Slone.approved 0 Gbad 0 := by
   refine ⟨⟨fun m _ h => of_decide_eq_true (p := signedLone 0 m) h, env_txid_cr _ _⟩,
-    v2chain signedLone, ?_, fun i j hi hj h => Gbad_distinct i hi j hj h, ?_, by decide, rfl, rfl,
+    perSenderGroupChain signedLone, ?_, fun i j hi hj h => Gbad_distinct i hi j hj h, ?_, by decide, rfl, rfl,
     fun ⟨_, h, _⟩ => absurd h (by decide)⟩
   · constructor
     intro m ⟨_, hm⟩
@@ -178,13 +178,13 @@ def Sdup : Signer Edup where
 /-- Without distinct transactions, one TxID names two positions: a message
 signed for one position's approval is accepted at another. -/
 theorem distinct_needed :
-    Common Edup Sdup 0 ∧ V2Chain Edup ∧ V2Signer Edup Sdup 0 ∧
+    Common Edup Sdup 0 ∧ PerSenderGroupChain Edup ∧ PerSenderGroupSigner Edup Sdup 0 ∧
       (1 < Gdup.size → Gdup.grouped = true) ∧
-      (∀ i, i < Gdup.size → Edup.authAccepts Gdup i (.lsig (.v2 0 0) 0) ∧
-        Edup.authorizer (.lsig (.v2 0 0) 0) = Edup.auth (Edup.stateAt s0 Gdup i) (Gdup.sender i)) ∧
+      (∀ i, i < Gdup.size → Edup.authAccepts Gdup i (.lsig (.perSenderGroup 0 0) 0) ∧
+        Edup.authorizer (.lsig (.perSenderGroup 0 0) 0) = Edup.auth (Edup.stateAt s0 Gdup i) (Gdup.sender i)) ∧
       Gdup.txn 0 = Gdup.txn 1 ∧ ¬ Sdup.approved 0 Gdup 0 := by
   refine ⟨⟨fun m _ h => of_decide_eq_true (p := signedDup 0 m) h, env_txid_cr _ _⟩,
-    v2chain signedDup, ?_, fun _ => rfl, ?_, rfl, fun ⟨_, _, h⟩ => by omega⟩
+    perSenderGroupChain signedDup, ?_, fun _ => rfl, ?_, rfl, fun ⟨_, _, h⟩ => by omega⟩
   · constructor
     intro m ⟨_, hm⟩
     refine Or.inl ⟨Gdup, 1, 2, fun _ => rfl, by decide, hm, ⟨rfl, rfl, rfl⟩, ?_⟩
@@ -201,15 +201,15 @@ theorem distinct_needed :
 
 /-! ## The size check -/
 
-/-- `v2Accepts` with the leader's size bound a parameter. -/
-def v2AcceptsUpTo (X : Env) (B : Nat) (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
+/-- `perSenderGroupAccepts` with the leader's size bound a parameter. -/
+def perSenderGroupAcceptsUpTo (X : Env) (B : Nat) (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
   scan G i = some true ∨
     (scan G i = some false ∧ G.size ≤ B ∧
       ∃ m, chainMaskU64 G i = some m ∧ X.verify K (X.groupMsg (X.txid G i) m) arg = true)
 
-/-- At `maxGroupV2` it is the program's check. -/
-theorem v2AcceptsUpTo_max (X : Env) (K : Key) (G : Group) (i arg : Nat) :
-    v2AcceptsUpTo X maxGroupV2 K G i arg ↔ X.v2Accepts K G i arg := Iff.rfl
+/-- At `maxGroup` it is the program's check. -/
+theorem perSenderGroupAcceptsUpTo_max (X : Env) (K : Key) (G : Group) (i arg : Nat) :
+    perSenderGroupAcceptsUpTo X maxGroup K G i arg ↔ X.perSenderGroupAccepts K G i arg := Iff.rfl
 
 /-- 65 transactions, all from account 12. -/
 def G65 : Group := ⟨(List.range 65).map fun k => ⟨12, false, false, k⟩, true⟩
@@ -233,8 +233,8 @@ def S65 : Signer E65 where
   approved K G j := K = 0 ∧ G = G65 ∧ j < 64
   signed := signed65
 
-/-- Account 12 is on key 0's plain v2 program. -/
-def s65 (a : Addr) : Addr := if a = 12 then progAddr (.v2 0 0) else a
+/-- Account 12 is on key 0's plain perSenderGroup program. -/
+def s65 (a : Addr) : Addr := if a = 12 then progAddr (.perSenderGroup 0 0) else a
 
 theorem state65 : ∀ i, E65.stateAt s65 G65 i = s65 := by
   intro i
@@ -252,13 +252,13 @@ theorem distinct65 : ∀ i, i < 65 → ∀ j, j < 65 → G65.txn i = G65.txn j �
 /-- A leader that accepted a group of 65 would sign a mask that leaves out its
 follower at 64, which the chain then accepts unapproved. -/
 theorem size_guard_needed :
-    Common E65 S65 0 ∧ V2Chain E65 ∧ V2Signer E65 S65 0 ∧
+    Common E65 S65 0 ∧ PerSenderGroupChain E65 ∧ PerSenderGroupSigner E65 S65 0 ∧
       (1 < G65.size → G65.grouped = true) ∧
       (∀ i j, i < G65.size → j < G65.size → G65.txn i = G65.txn j → i = j) ∧
-      (∀ i, i < G65.size → (v2AcceptsUpTo E65 65 0 G65 i 0 ∧ E65.hostOk 0 G65 i 0) ∧
-        E65.progAddr (.v2 0 0) = E65.auth (E65.stateAt s65 G65 i) (G65.sender i)) ∧
+      (∀ i, i < G65.size → (perSenderGroupAcceptsUpTo E65 65 0 G65 i 0 ∧ E65.hostOk 0 G65 i 0) ∧
+        E65.progAddr (.perSenderGroup 0 0) = E65.auth (E65.stateAt s65 G65 i) (G65.sender i)) ∧
       64 < G65.size ∧ ¬ S65.approved 0 G65 64 := by
-  have hch := v2chain signed65
+  have hch := perSenderGroupChain signed65
   refine ⟨⟨fun m _ h => of_decide_eq_true (p := signed65 0 m) h, env_txid_cr _ _⟩,
     ⟨hch.groupMsg_inj, hch.progAddr_inj, hch.native_not_prog, hch.prog_not_app,
       hch.native_not_app, fun _ _ _ _ _ _ => rfl⟩, ?_, fun _ => rfl,

@@ -19,10 +19,10 @@ go-algorand's:
 * its authorizer is its sender's authorizer in the state the group's earlier
   transactions leave (`ledger/eval/eval.go`).
 
-The programs are a key's v1 and v2 programs, each the plain program or a
+The programs are a key's perTxn and perSenderGroup programs, each the plain program or a
 composed one: the signature check, then the composition's own rules, such as
 spending limits or a second signature. The plain program is a composition
-with no rules. The v2 check is the reference program in `SPEC.md`.
+with no rules. The perSenderGroup check is the reference program in `SPEC.md`.
 -/
 
 namespace GroupAuth
@@ -31,10 +31,10 @@ namespace GroupAuth
 plain program. It is a number so that `Prog` keeps decidable equality; what
 the rules accept is `Env.hostOk`. -/
 inductive Prog where
-  /-- A key's v1 program: a signature over the transaction's own TxID, then the host's rules. -/
-  | v1 (K : Key) (host : Nat)
-  /-- A key's v2 program: the leader and follower checks, then the host's rules. -/
-  | v2 (K : Key) (host : Nat)
+  /-- A key's perTxn program: a signature over the transaction's own TxID, then the host's rules. -/
+  | perTxn (K : Key) (host : Nat)
+  /-- A key's perSenderGroup program: the leader and follower checks, then the host's rules. -/
+  | perSenderGroup (K : Key) (host : Nat)
   /-- Any other program, which may accept anything. -/
   | other (id : Nat)
   deriving DecidableEq
@@ -76,7 +76,7 @@ structure Env where
   groupMsg : Msg → UInt64 → Msg
   /-- A program's address: `SHA512/256("Program" || bytecode)`. -/
   progAddr : Prog → Addr
-  /-- The TEAL signature verifier, the same for v1 and v2: does `sig` verify as
+  /-- The TEAL signature verifier, the same for perTxn and perSenderGroup: does `sig` verify as
   key `K`'s signature over `m`. -/
   verify : Key → Msg → Nat → Bool
   /-- A composed host's rules accept position `i` of `G` with its arguments
@@ -84,8 +84,8 @@ structure Env where
   is on a list. -/
   hostOk : Nat → Group → Nat → Nat → Prop
 
-/-- The largest group a v2 leader accepts. -/
-def maxGroupV2 : Nat := 16
+/-- The largest group a perSenderGroup leader accepts. -/
+def maxGroup : Nat := 16
 
 namespace Env
 
@@ -101,39 +101,39 @@ def stateAt (s0 : E.State) (G : Group) : Nat → E.State
   | 0 => s0
   | i + 1 => E.step (stateAt s0 G i) G i
 
-/-- v1's signature check: the arguments verify over the transaction's own TxID. -/
-def v1Accepts (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
+/-- perTxn's signature check: the arguments verify over the transaction's own TxID. -/
+def perTxnAccepts (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
   E.verify K (E.txid G i) arg = true
 
-/-- v2's check, as the reference program runs it: the scan
+/-- perSenderGroup's check, as the reference program runs it: the scan
 loop (`scan`), which faults (`none`) on an earlier transaction from the sender
 that rekeys or closes. A follower, whose loop found an earlier transaction from
-the sender, accepts. The leader refuses a group of more than `maxGroupV2`, then
+the sender, accepts. The leader refuses a group of more than `maxGroup`, then
 verifies its arguments over its TxID and the mask it computes, which faults
 (`none`) for a leader at position 63 or later. -/
-def v2Accepts (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
+def perSenderGroupAccepts (K : Key) (G : Group) (i : Nat) (arg : Nat) : Prop :=
   scan G i = some true ∨
-    (scan G i = some false ∧ G.size ≤ maxGroupV2 ∧
+    (scan G i = some false ∧ G.size ≤ maxGroup ∧
       ∃ m, chainMaskU64 G i = some m ∧ E.verify K (E.groupMsg (E.txid G i) m) arg = true)
 
-/-- v2's check, with the scan loop replaced by what it computes
+/-- perSenderGroup's check, with the scan loop replaced by what it computes
 (`scan_branch`): every earlier transaction from the sender has neither
 `RekeyTo` nor `CloseRemainderTo` set, and either there is one, or the leader's
 check passes. -/
-theorem v2Accepts_iff (K : Key) (G : Group) (i arg : Nat) :
-    E.v2Accepts K G i arg ↔
+theorem perSenderGroupAccepts_iff (K : Key) (G : Group) (i arg : Nat) :
+    E.perSenderGroupAccepts K G i arg ↔
       (∀ j, j < i → G.sender j = G.sender i →
           (G.txn j).rekeys = false ∧ (G.txn j).closes = false) ∧
         ((∃ j, j < i ∧ G.sender j = G.sender i) ∨
-          (G.size ≤ maxGroupV2 ∧
+          (G.size ≤ maxGroup ∧
             ∃ m, chainMaskU64 G i = some m ∧ E.verify K (E.groupMsg (E.txid G i) m) arg = true)) :=
   scan_branch G i _
 
 /-- Position `i`'s authorization passes. A key's program runs its signature
 check, then its host's rules. Other programs are left unconstrained. -/
 def authAccepts (G : Group) (i : Nat) : Auth → Prop
-  | .lsig (.v1 K h) arg => E.v1Accepts K G i arg ∧ E.hostOk h G i arg
-  | .lsig (.v2 K h) arg => E.v2Accepts K G i arg ∧ E.hostOk h G i arg
+  | .lsig (.perTxn K h) arg => E.perTxnAccepts K G i arg ∧ E.hostOk h G i arg
+  | .lsig (.perSenderGroup K h) arg => E.perSenderGroupAccepts K G i arg ∧ E.hostOk h G i arg
   | .lsig (.other _) _ => True
   | .native a => E.nativeOk a
 

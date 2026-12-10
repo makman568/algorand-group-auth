@@ -18,10 +18,10 @@ later position from the leader's sender, and `chainMask_lt` bounds it by
 which is what the leader signs over. `chainMaskU64_toNat` proves the two agree
 in a group of at most 64, so the program's mask is the specification's. Past
 64 they do not: the doubling shifts a follower at position 64 or later out of
-the mask. The leader's group-size check (`maxGroupV2`, 16, in
+the mask. The leader's group-size check (`maxGroup`, 16, in
 `GroupAuth.Chain`) keeps every group it signs inside the bound.
 
-The conformance vectors (`vectors/v2.json`) record the program's decision
+The conformance vectors (`vectors/perSenderGroup.json`) record the program's decision
 at every position of a set of groups (`GroupAuth.Outcome`), so an
 implementation can run its program against them.
 -/

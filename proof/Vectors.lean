@@ -3,11 +3,11 @@ import GroupAuth
 /-!
 # The conformance vectors
 
-Prints `vectors/v2.json`: for each group, its senders and flags, and at each
-position the v2 check's decision (`outcome`) and the uint64 mask a leader there
+Prints `vectors/perSenderGroup.json`: for each group, its senders and flags, and at each
+position the perSenderGroup check's decision (`outcome`) and the uint64 mask a leader there
 would compute (`chainMaskU64`). Run from `proof/`:
 
-    lake env lean --run Vectors.lean > ../vectors/v2.json
+    lake env lean --run Vectors.lean > ../vectors/perSenderGroup.json
 
 The groups:
 
@@ -90,8 +90,8 @@ def groups : List Group :=
 
 def main : IO Unit := do
   IO.println "{"
-  IO.println "\"format\":\"group-auth-v2-vectors/1\","
-  IO.println s!"\"maxGroupSize\":{maxGroupV2},"
+  IO.println "\"format\":\"group-auth-perSenderGroup-vectors/1\","
+  IO.println s!"\"maxGroupSize\":{maxGroup},"
   IO.println "\"groups\":["
   let gs := groups
   let lines := gs.map groupLine

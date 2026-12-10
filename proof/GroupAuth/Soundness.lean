@@ -1,22 +1,22 @@
 import GroupAuth.Chain
 
 /-!
-# Soundness of v1 and v2
+# Soundness of perTxn and perSenderGroup
 
 Both theorems prove the same property: a transaction the chain accepts under
 key `K`'s program, plain or composed, is one the signer approved under `K`, in
 that group.
 
-* `v1_sound` uses `Common` and `V1Signer`.
-* `v2_sound` uses `Common`, `V2Chain` and `V2Signer`.
+* `perTxn_sound` uses `Common` and `PerTxnSigner`.
+* `perSenderGroup_sound` uses `Common`, `PerSenderGroupChain` and `PerSenderGroupSigner`.
 
-`Common` is what both need. `V2Chain` is what v2 needs from Algorand and the
-hash functions beyond it, and `V2Signer` is v2's counterpart of `V1Signer`.
+`Common` is what both need. `PerSenderGroupChain` is what perSenderGroup needs from Algorand and the
+hash functions beyond it, and `PerSenderGroupSigner` is perSenderGroup's counterpart of `PerTxnSigner`.
 The TEAL signature verifier is the same function, `Env.verify`, in both, so
 its soundness is part of `Common.unforgeable` and cancels out of the
 comparison. A composed host's rules only add conditions, so neither proof
 needs them. `GroupAuth.Witness` shows the assumptions hold together, and
-`GroupAuth.Controls` that `v2_sound` fails without the mask clause,
+`GroupAuth.Controls` that `perSenderGroup_sound` fails without the mask clause,
 `auth_stable`, the group-ID rule, distinct transactions or the leader's size
 check.
 -/
@@ -37,17 +37,17 @@ structure Common (E : Env) (S : Signer E) (K : Key) : Prop where
   txid_cr : ∀ G i G' i', (1 < G.size → G.grouped = true) → (1 < G'.size → G'.grouped = true) →
     i < G.size → i' < G'.size → E.txid G i = E.txid G' i' → G = G' ∧ G.txn i = G'.txn i'
 
-/-- v1's signer: with `K` it signs a TxID only for a position it approved, in a
+/-- perTxn's signer: with `K` it signs a TxID only for a position it approved, in a
 group that carries its group ID if it holds more than one transaction. Any
 other message it signs with `K` is no TxID: its preimage is kept apart from a
 TxID's, which starts with `"TX"`. -/
-structure V1Signer (E : Env) (S : Signer E) (K : Key) : Prop where
+structure PerTxnSigner (E : Env) (S : Signer E) (K : Key) : Prop where
   signs_approved : ∀ m, S.signed K m →
     (∃ G i, (1 < G.size → G.grouped = true) ∧ i < G.size ∧ m = E.txid G i ∧ S.approved K G i) ∨
       ∀ G i, m ≠ E.txid G i
 
-/-- What v2 needs from Algorand and the hash functions beyond `Common`. -/
-structure V2Chain (E : Env) : Prop where
+/-- What perSenderGroup needs from Algorand and the hash functions beyond `Common`. -/
+structure PerSenderGroupChain (E : Env) : Prop where
   /-- Collision resistance of the group-auth message. Its mask is a fixed
   eight bytes, so distinct uint64 masks give distinct preimages. -/
   groupMsg_inj : ∀ t M t' M', E.groupMsg t M = E.groupMsg t' M' → t = t' ∧ M = M'
@@ -69,26 +69,26 @@ structure V2Chain (E : Env) : Prop where
     ¬ (G.sender j = a ∧ ((G.txn j).rekeys = true ∨ (G.txn j).closes = true)) →
     E.auth (E.step s G j) a = E.auth s a
 
-/-- v2's signer: with `K` it signs a group-auth message only over a leader it
+/-- perSenderGroup's signer: with `K` it signs a group-auth message only over a leader it
 approved and a mask of positions it approved, in a group that carries its
-group ID if it holds more than one transaction, as in `V1Signer`. It builds
+group ID if it holds more than one transaction, as in `PerTxnSigner`. It builds
 the mask from what it approved, never from the group. Any other message it
 signs with `K` is no group-auth message: its preimage is kept apart from one
 that starts with the domain tag. -/
-structure V2Signer (E : Env) (S : Signer E) (K : Key) : Prop where
+structure PerSenderGroupSigner (E : Env) (S : Signer E) (K : Key) : Prop where
   signs_approved : ∀ m, S.signed K m →
     (∃ G l M, (1 < G.size → G.grouped = true) ∧ l < G.size ∧ m = E.groupMsg (E.txid G l) M ∧
       S.approved K G l ∧ ∀ j, M.toNat.testBit j = true → S.approved K G j) ∨
     ∀ t M, m ≠ E.groupMsg t M
 
-/-- v1: an accepted transaction under `K`'s v1 program, plain or composed, was
+/-- perTxn: an accepted transaction under `K`'s perTxn program, plain or composed, was
 approved under `K`. -/
-theorem v1_sound (E : Env) (S : Signer E) (K : Key)
-    (hc : Common E S K) (hs : V1Signer E S K)
+theorem perTxn_sound (E : Env) (S : Signer E) (K : Key)
+    (hc : Common E S K) (hs : PerTxnSigner E S K)
     (s0 : E.State) (G : Group) (L : Nat → Auth) (hacc : E.accepts s0 G L)
-    (i : Nat) (hi : i < G.size) (h arg : Nat) (hL : L i = .lsig (.v1 K h) arg) :
+    (i : Nat) (hi : i < G.size) (h arg : Nat) (hL : L i = .lsig (.perTxn K h) arg) :
     S.approved K G i := by
-  have hv : E.v1Accepts K G i arg := by
+  have hv : E.perTxnAccepts K G i arg := by
     have := (hacc.positions i hi).1
     rw [hL] at this
     exact this.1
@@ -99,14 +99,14 @@ theorem v1_sound (E : Env) (S : Signer E) (K : Key)
   · exact absurd rfl (hno G i)
 
 /-- An accepted authorization's authorizer is not an application's account. -/
-theorem authorizer_not_app (E : Env) (hch : V2Chain E) (G : Group) (i : Nat) (x : Auth)
+theorem authorizer_not_app (E : Env) (hch : PerSenderGroupChain E) (G : Group) (i : Nat) (x : Auth)
     (h : E.authAccepts G i x) : ¬ E.isApp (E.authorizer x) := by
   cases x with
   | lsig p arg => exact hch.prog_not_app p
   | native a => exact hch.native_not_app a h
 
 /-- An accepted authorization whose authorizer is program `p`'s address is `p`. -/
-theorem authorizer_prog (E : Env) (hch : V2Chain E) (G : Group) (i : Nat) (x : Auth)
+theorem authorizer_prog (E : Env) (hch : PerSenderGroupChain E) (G : Group) (i : Nat) (x : Auth)
     (p : Prog) (h : E.authAccepts G i x) (hp : E.authorizer x = E.progAddr p) :
     ∃ arg, x = .lsig p arg := by
   cases x with
@@ -118,7 +118,7 @@ theorem authorizer_prog (E : Env) (hch : V2Chain E) (G : Group) (i : Nat) (x : A
 
 /-- The sender's authorizer is the same from position `l` to position `i` when
 no transaction of its before `i` rekeys or closes it. -/
-theorem auth_const (E : Env) (hch : V2Chain E) (s0 : E.State) (G : Group) (a : Addr)
+theorem auth_const (E : Env) (hch : PerSenderGroupChain E) (s0 : E.State) (G : Group) (a : Addr)
     (l i : Nat) (hnotapp : ¬ E.isApp (E.auth (E.stateAt s0 G l) a))
     (hscan : ∀ j, j < i → G.sender j = a →
       (G.txn j).rekeys = false ∧ (G.txn j).closes = false) :
@@ -137,19 +137,19 @@ theorem auth_const (E : Env) (hch : V2Chain E) (s0 : E.State) (G : Group) (a : A
       rw [h1, h2] at hr
       rcases hr with hr | hr <;> exact Bool.false_ne_true hr
 
-/-- v2: an accepted transaction under `K`'s v2 program, plain or composed, was
+/-- perSenderGroup: an accepted transaction under `K`'s perSenderGroup program, plain or composed, was
 approved under `K`. -/
-theorem v2_sound (E : Env) (S : Signer E) (K : Key)
-    (hc : Common E S K) (hch : V2Chain E) (hs : V2Signer E S K)
+theorem perSenderGroup_sound (E : Env) (S : Signer E) (K : Key)
+    (hc : Common E S K) (hch : PerSenderGroupChain E) (hs : PerSenderGroupSigner E S K)
     (s0 : E.State) (G : Group) (L : Nat → Auth) (hacc : E.accepts s0 G L)
-    (i : Nat) (hi : i < G.size) (h arg : Nat) (hL : L i = .lsig (.v2 K h) arg) :
+    (i : Nat) (hi : i < G.size) (h arg : Nat) (hL : L i = .lsig (.perSenderGroup K h) arg) :
     S.approved K G i := by
   -- Position i's program accepted it, and its authorizer is the sender's.
-  have hvi := (E.v2Accepts_iff K G i arg).1 (by
+  have hvi := (E.perSenderGroupAccepts_iff K G i arg).1 (by
     have := (hacc.positions i hi).1
     rw [hL] at this
     exact this.1)
-  have hauthi : E.progAddr (.v2 K h) = E.auth (E.stateAt s0 G i) (G.sender i) := by
+  have hauthi : E.progAddr (.perSenderGroup K h) = E.auth (E.stateAt s0 G i) (G.sender i) := by
     have := (hacc.positions i hi).2
     rw [hL] at this
     exact this
@@ -164,16 +164,16 @@ theorem v2_sound (E : Env) (S : Signer E) (K : Key)
     (by rw [← hauthl]; exact authorizer_not_app E hch G l _ (hacc.positions l hl).1)
     hvi.1 (i - l) (by omega)
   rw [show l + (i - l) = i by omega] at hconst
-  -- So position l runs the same program: K's v2 check under the same host.
-  obtain ⟨argl, hLl⟩ := authorizer_prog E hch G l (L l) (.v2 K h) (hacc.positions l hl).1
+  -- So position l runs the same program: K's perSenderGroup check under the same host.
+  obtain ⟨argl, hLl⟩ := authorizer_prog E hch G l (L l) (.perSenderGroup K h) (hacc.positions l hl).1
     (by rw [hauthl, ← hconst, ← hauthi])
-  have hvl := (E.v2Accepts_iff K G l argl).1 (by
+  have hvl := (E.perSenderGroupAccepts_iff K G l argl).1 (by
     have := (hacc.positions l hl).1
     rw [hLl] at this
     exact this.1)
   -- With no earlier transaction from the sender, it took the leader path: the
   -- group holds at most 16, and its arguments verify over its mask.
-  obtain ⟨hsize, m, hm, hverify⟩ : G.size ≤ maxGroupV2 ∧ ∃ m, chainMaskU64 G l = some m ∧
+  obtain ⟨hsize, m, hm, hverify⟩ : G.size ≤ maxGroup ∧ ∃ m, chainMaskU64 G l = some m ∧
       E.verify K (E.groupMsg (E.txid G l) m) argl = true := by
     rcases hvl.2 with ⟨j, hj, hsj⟩ | hv
     · exact absurd (hsj.trans hsl) (hfirst j hj)

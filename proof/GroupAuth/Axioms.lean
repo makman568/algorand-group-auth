@@ -12,13 +12,13 @@ The pinned theorems are the README's table.
 
 namespace GroupAuth
 
-/-- info: 'GroupAuth.v1_sound' depends on axioms: [propext] -/
+/-- info: 'GroupAuth.perTxn_sound' depends on axioms: [propext] -/
 #guard_msgs in
-#print axioms v1_sound
+#print axioms perTxn_sound
 
-/-- info: 'GroupAuth.v2_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'GroupAuth.perSenderGroup_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms v2_sound
+#print axioms perSenderGroup_sound
 
 /-- info: 'GroupAuth.testBit_chainMask' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
@@ -40,13 +40,13 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms scan_branch
 
-/-- info: 'GroupAuth.v2Accepts_outcome' depends on axioms: [propext] -/
+/-- info: 'GroupAuth.perSenderGroupAccepts_outcome' depends on axioms: [propext] -/
 #guard_msgs in
-#print axioms v2Accepts_outcome
+#print axioms perSenderGroupAccepts_outcome
 
-/-- info: 'GroupAuth.Witness.v2_assumptions_consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'GroupAuth.Witness.perSenderGroup_assumptions_consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Witness.v2_assumptions_consistent
+#print axioms Witness.perSenderGroup_assumptions_consistent
 
 /-- info: 'GroupAuth.Witness.dyn_moves' depends on axioms: [propext] -/
 #guard_msgs in
@@ -72,8 +72,8 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms Controls.size_guard_needed
 
-/-- info: 'GroupAuth.Controls.v2AcceptsUpTo_max' depends on axioms: [propext] -/
+/-- info: 'GroupAuth.Controls.perSenderGroupAcceptsUpTo_max' depends on axioms: [propext] -/
 #guard_msgs in
-#print axioms Controls.v2AcceptsUpTo_max
+#print axioms Controls.perSenderGroupAcceptsUpTo_max
 
 end GroupAuth

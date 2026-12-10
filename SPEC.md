@@ -106,11 +106,11 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be read as in BCP 14
 from 0, as the mask's bits do. `||` is byte concatenation and
 `uint64_be(x)` the eight-byte big-endian encoding of `x`.
 
-*The account* is the `Sender` the transactions in question share; *the
-sender* means the same. *The group program* is the one this document
-specifies, which signs once per sender per group, and *the per-transaction
-program* the usual one, which signs every transaction. **v1** represents the
-original per-transaction signing scheme; **v2** represents the new
+*The account* is the `Sender` the transactions in question share; *the sender*
+means the same. *The group program* is the one this document specifies, which
+signs once per sender per group, and *the per-transaction program* the usual
+one, which signs every transaction. **perTxn** represents the original
+per-transaction signing scheme; **perSenderGroup** represents the new
 per-sender-per-group signing scheme.
 
 ## 2. Parameters
@@ -201,12 +201,12 @@ transaction it accepts carries `K`'s signature over its own TxID. The proof
 treats a delegated LogicSig as authorization by the signing account, outside
 the theorem.
 
-### 4.1 The per-transaction program (v1)
+### 4.1 The per-transaction program (perTxn)
 
 The baseline: the arguments verify as `K`'s signature over the transaction's
 own TxID. It is what the group program is compared with.
 
-### 4.2 The group program (v2)
+### 4.2 The group program (perSenderGroup)
 
 At position `i` of group `G`, the group check decides, before it reads any
 argument:
@@ -483,10 +483,10 @@ within a group would break the group program and not the per-transaction one.
 For either program, plain or composed: **a transaction the chain accepts under
 key `K`'s program is one the signer approved under `K`, in that group.**
 
-- `v1_sound`, the per-transaction program, from unforgeability, TxID collision
-  resistance, and a signer that signs a TxID with `K` only for a position it
-  approved, in a group that carries its group ID.
-- `v2_sound`, the group program, from the same, the group program's
+- `perTxn_sound`, the per-transaction program, from unforgeability, TxID
+  collision resistance, and a signer that signs a TxID with `K` only for a
+  position it approved, in a group that carries its group ID.
+- `perSenderGroup_sound`, the group program, from the same, the group program's
   assumptions in section 6, and a signer meeting S1 to S3.
 
 The conclusion is the same, so the group program is as sound as the
@@ -495,28 +495,28 @@ conditions, so neither proof needs them, and the theorem holds for every
 composition. The proof is in [`proof/`](proof/README.md); section 8.2 says
 what it checks.
 
-**Proof sketch for `v2_sound`.** Suppose the chain accepts group `G` with
-position `i` under key `K`'s group program. Its scan passed, so no earlier
-transaction from its sender sets `RekeyTo` or `CloseRemainderTo`. Let `l` be
-the sender's first transaction in `G` (at or before `i`): `l` was accepted, so
-by programs and applications apart its authorizer is not an application's
-account, and by the stable-authorizer assumption the sender's authorizer stays
-constant from `l` to `i`. By program-address collision resistance and no native
-authorization for a program's address, `l` runs that same program; having no
-earlier transaction from the sender, it takes the leader path, checks that `G`
-holds at most `MAX_GROUP` transactions, and verifies `K`'s signature over
-`GM(TxID_l, mask)`. By unforgeability, S1 to S3, collision resistance of `GM`
-and TxIDs, and the chain's group-ID and no-duplicate rules, the signer approved
-`l` and every position whose bit is set in `mask` in `G`. Since the uint64 mask
-matches the sender's later positions in any group of at most 64, and
-`MAX_GROUP` is 16, the signer approved `i` under `K` whether `i = l` or
-`l < i`.
+**Proof sketch for `perSenderGroup_sound`.** Suppose the chain accepts group
+`G` with position `i` under key `K`'s group program. Its scan passed, so no
+earlier transaction from its sender sets `RekeyTo` or `CloseRemainderTo`. Let
+`l` be the sender's first transaction in `G` (at or before `i`): `l` was
+accepted, so by programs and applications apart its authorizer is not an
+application's account, and by the stable-authorizer assumption the sender's
+authorizer stays constant from `l` to `i`. By program-address collision
+resistance and no native authorization for a program's address, `l` runs that
+same program; having no earlier transaction from the sender, it takes the
+leader path, checks that `G` holds at most `MAX_GROUP` transactions, and
+verifies `K`'s signature over `GM(TxID_l, mask)`. By unforgeability, S1 to S3,
+collision resistance of `GM` and TxIDs, and the chain's group-ID and
+no-duplicate rules, the signer approved `l` and every position whose bit is set
+in `mask` in `G`. Since the uint64 mask matches the sender's later positions in
+any group of at most 64, and `MAX_GROUP` is 16, the signer approved `i` under
+`K` whether `i = l` or `l < i`.
 
 ### 7.2 Why each guard is needed
 
-The proof also shows, by counterexample, that `v2_sound` fails without each of
-these. Each control is a concrete model that meets every other assumption and
-in which the chain accepts a position the signer never approved:
+The proof also shows, by counterexample, that `perSenderGroup_sound` fails
+without each of these. Each control is a concrete model that meets every other
+assumption and in which the chain accepts a position the signer never approved:
 
 | Removed | What goes wrong |
 |---|---|
@@ -549,14 +549,15 @@ in which the chain accepts a position the signer never approved:
 
 ### 8.1 Test vectors
 
-[`vectors/v2.json`](vectors/v2.json) holds the group check's decision at every
-position of 5,393 groups. The proof's `outcome` and `chainMaskU64` produce it
-(`proof/Vectors.lean`), and `v2Accepts_outcome` proves `outcome` is the check
-the theorem reasons about.
+[`vectors/perSenderGroup.json`](vectors/perSenderGroup.json) holds the group
+check's decision at every position of 5,393 groups. The proof's `outcome` and
+`chainMaskU64` produce it (`proof/Vectors.lean`), and
+`perSenderGroupAccepts_outcome` proves `outcome` is the check the theorem
+reasons about.
 
 ```json
 {
-"format":"group-auth-v2-vectors/1",
+"format":"group-auth-perSenderGroup-vectors/1",
 "maxGroupSize":16,
 "groups":[
 {"senders":[1,1],"rekeys":[0,0],"closes":[0,0],"outcomes":["leader","follower"],"masks":["0x0000000000000002","0x0000000000000000"]},

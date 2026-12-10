@@ -47,5 +47,5 @@ jobs:
       - name: Check the vectors
         working-directory: proof
         run: |
-          lake env lean --run Vectors.lean > "$RUNNER_TEMP/v2.json"
-          diff -u ../vectors/v2.json "$RUNNER_TEMP/v2.json"
+          lake env lean --run Vectors.lean > "$RUNNER_TEMP/perSenderGroup.json"
+          diff -u ../vectors/perSenderGroup.json "$RUNNER_TEMP/perSenderGroup.json"

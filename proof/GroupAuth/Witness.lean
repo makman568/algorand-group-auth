@@ -3,8 +3,8 @@ import GroupAuth.Soundness
 /-!
 # The assumptions hold together
 
-A concrete model satisfies `Common`, `V2Chain` and `V2Signer` at once, with an
-accepted group in which v2 followers run. So `v2_sound` is not vacuous: its
+A concrete model satisfies `Common`, `PerSenderGroupChain` and `PerSenderGroupSigner` at once, with an
+accepted group in which perSenderGroup followers run. So `perSenderGroup_sound` is not vacuous: its
 hypotheses can all be met, followers included.
 
 Messages are symbolic terms, so the hashes are injective by construction. A
@@ -14,15 +14,15 @@ group when it carries its group ID, nothing more when it is ungrouped
 The ledger state is each account's authorizer, and it moves within the group
 (`dyn_moves`):
 
-* account 12, on key 0's plain v2 program, leads at position 0, follows at 1,
+* account 12, on key 0's plain perSenderGroup program, leads at position 0, follows at 1,
   and rekeys to 16 at 5;
-* account 24, on key 0's v2 program under a host whose rules read the
+* account 24, on key 0's perSenderGroup program under a host whose rules read the
   arguments, leads at 2 and closes out at 6: two senders on one key;
 * account 28 signs natively at 3, an application call;
 * account 32, which an application holds, is rekeyed by that call to key 0's
-  plain v2 program, and leads at 4.
+  plain perSenderGroup program, and leads at 4.
 
-The signer approved every v2 position and signed each leader's message.
+The signer approved every perSenderGroup position and signed each leader's message.
 `GroupAuth.Controls` reuses this model.
 -/
 
@@ -73,23 +73,23 @@ theorem le_pairCode (a b : Nat) : a ≤ pairCode a b :=
 
 /-- An injective code for programs. -/
 def code : Prog → Nat
-  | .v1 K h => 3 * pairCode K h
-  | .v2 K h => 3 * pairCode K h + 1
+  | .perTxn K h => 3 * pairCode K h
+  | .perSenderGroup K h => 3 * pairCode K h + 1
   | .other n => 3 * n + 2
 
 /-- `code`'s left inverse. -/
 def decode (n : Nat) : Prog :=
-  if n % 3 = 0 then .v1 (unpairCode (n / 3) (n / 3)).1 (unpairCode (n / 3) (n / 3)).2
-  else if n % 3 = 1 then .v2 (unpairCode (n / 3) (n / 3)).1 (unpairCode (n / 3) (n / 3)).2
+  if n % 3 = 0 then .perTxn (unpairCode (n / 3) (n / 3)).1 (unpairCode (n / 3) (n / 3)).2
+  else if n % 3 = 1 then .perSenderGroup (unpairCode (n / 3) (n / 3)).1 (unpairCode (n / 3) (n / 3)).2
   else .other (n / 3)
 
 theorem decode_code (p : Prog) : decode (code p) = p := by
   cases p with
-  | v1 K h =>
+  | perTxn K h =>
     have hu := unpairCode_pairCode h K _ (le_pairCode K h)
     rw [code, decode, ite_eq_left (show 3 * pairCode K h % 3 = 0 by omega),
       show 3 * pairCode K h / 3 = pairCode K h by omega, hu]
-  | v2 K h =>
+  | perSenderGroup K h =>
     have hu := unpairCode_pairCode h K _ (le_pairCode K h)
     rw [code, decode, ite_eq_right (show ¬ (3 * pairCode K h + 1) % 3 = 0 by omega),
       ite_eq_left (show (3 * pairCode K h + 1) % 3 = 1 by omega),
@@ -110,7 +110,7 @@ theorem progAddr_inj (p q : Prog) (h : progAddr p = progAddr q) : p = q := by
 /-! ## The ledger -/
 
 /-- The body of an application call that rekeys, by an inner transaction,
-every account an application holds to key 0's plain v2 program. -/
+every account an application holds to key 0's plain perSenderGroup program. -/
 def appCall : Nat := 999
 
 /-- The authorizers after position `j`: a rekey sets the sender's to the
@@ -119,7 +119,7 @@ an application call moves every account an application holds. -/
 def step (s : Addr → Addr) (G : Group) (j : Nat) : Addr → Addr := fun a =>
   if (G.txn j).sender = a ∧ (G.txn j).rekeys = true then (G.txn j).body
   else if (G.txn j).sender = a ∧ (G.txn j).closes = true then a
-  else if s a % 4 = 2 ∧ (G.txn j).body = appCall then progAddr (.v2 0 0)
+  else if s a % 4 = 2 ∧ (G.txn j).body = appCall then progAddr (.perSenderGroup 0 0)
   else s a
 
 /-- The group a TxID names: `G` when it carries its group ID, otherwise the
@@ -173,8 +173,8 @@ theorem env_txid_cr (st : (Addr → Addr) → Group → Nat → Addr → Addr)
   rw [txCtx_self G i hwf hi, txCtx_self G' i' hwf' hi'] at hctx
   exact ⟨hctx, htxn⟩
 
-theorem v2chain (sig : Key → Msg → Prop) [∀ K m, Decidable (sig K m)] :
-    V2Chain (env step sig) where
+theorem perSenderGroupChain (sig : Key → Msg → Prop) [∀ K m, Decidable (sig K m)] :
+    PerSenderGroupChain (env step sig) where
   groupMsg_inj _ _ _ _ h := Msg.grp.inj h
   progAddr_inj := progAddr_inj
   native_not_prog p := by
@@ -205,17 +205,17 @@ def G0 : Group := ⟨[⟨12, false, false, 0⟩, ⟨12, false, false, 1⟩, ⟨2
   ⟨28, false, false, appCall⟩, ⟨32, false, false, 4⟩, ⟨12, true, false, 16⟩,
   ⟨24, false, true, 6⟩], true⟩
 
-/-- Account 12 is on key 0's plain v2 program, 24 on its v2 program under
+/-- Account 12 is on key 0's plain perSenderGroup program, 24 on its perSenderGroup program under
 host 1, and an application (address 2) holds 32. -/
 def s0 (a : Addr) : Addr :=
-  if a = 12 then progAddr (.v2 0 0) else if a = 24 then progAddr (.v2 0 1)
+  if a = 12 then progAddr (.perSenderGroup 0 0) else if a = 24 then progAddr (.perSenderGroup 0 1)
   else if a = 32 then 2 else a
 
 /-- How each position is authorized. -/
 def L0 : Nat → Auth
-  | 2 | 6 => .lsig (.v2 0 1) 1
+  | 2 | 6 => .lsig (.perSenderGroup 0 1) 1
   | 3 => .native 28
-  | _ => .lsig (.v2 0 0) 0
+  | _ => .lsig (.perSenderGroup 0 0) 0
 
 /-- The leaders' masks: 12's later positions 1 and 5, 24's 6, and none for 32. -/
 theorem masks : chainMaskU64 G0 0 = some 34 ∧ chainMaskU64 G0 2 = some 64 ∧
@@ -242,9 +242,9 @@ def S : Signer E where
 /-- The authorizers move: 12 is rekeyed out, 24 closes out, the application
 moves 32 onto key 0, and two accounts run key 0's programs. -/
 theorem dyn_moves :
-    E.stateAt s0 G0 0 12 = progAddr (.v2 0 0) ∧ E.stateAt s0 G0 7 12 = 16 ∧
-    E.stateAt s0 G0 0 24 = progAddr (.v2 0 1) ∧ E.stateAt s0 G0 7 24 = 24 ∧
-    E.stateAt s0 G0 0 32 = 2 ∧ E.stateAt s0 G0 4 32 = progAddr (.v2 0 0) ∧
+    E.stateAt s0 G0 0 12 = progAddr (.perSenderGroup 0 0) ∧ E.stateAt s0 G0 7 12 = 16 ∧
+    E.stateAt s0 G0 0 24 = progAddr (.perSenderGroup 0 1) ∧ E.stateAt s0 G0 7 24 = 24 ∧
+    E.stateAt s0 G0 0 32 = 2 ∧ E.stateAt s0 G0 4 32 = progAddr (.perSenderGroup 0 0) ∧
     L0 3 = .native 28 :=
   ⟨by decide, by decide, by decide, by decide, by decide, by decide, rfl⟩
 
@@ -263,7 +263,7 @@ theorem testBit_below (x n : Nat) (hx : x < 2 ^ n) (P : Nat → Prop)
     rw [this] at hj
     cases hj
 
-theorem v2signer : V2Signer E S 0 := by
+theorem perSenderGroupSigner : PerSenderGroupSigner E S 0 := by
   constructor
   intro m ⟨_, hm⟩
   refine Or.inl ?_
@@ -290,15 +290,15 @@ rekeys or closes. -/
 theorem follows (X : Env) (G : Group) (i j : Nat) (hj : j < i) (hs : G.sender j = G.sender i)
     (hscan : ∀ j, j < i → G.sender j = G.sender i →
       (G.txn j).rekeys = false ∧ (G.txn j).closes = false) (K arg : Nat) :
-    X.v2Accepts K G i arg :=
-  (X.v2Accepts_iff K G i arg).2 ⟨hscan, Or.inl ⟨j, hj, hs⟩⟩
+    X.perSenderGroupAccepts K G i arg :=
+  (X.perSenderGroupAccepts_iff K G i arg).2 ⟨hscan, Or.inl ⟨j, hj, hs⟩⟩
 
 /-- A leader: no earlier transaction from its sender, and its arguments verify
 over its mask. -/
 theorem leads (X : Env) (G : Group) (i : Nat) (hfirst : ∀ j, j < i → G.sender j ≠ G.sender i)
-    (hsize : G.size ≤ maxGroupV2) (m : UInt64) (hm : chainMaskU64 G i = some m) (K arg : Nat)
-    (hv : X.verify K (X.groupMsg (X.txid G i) m) arg = true) : X.v2Accepts K G i arg :=
-  (X.v2Accepts_iff K G i arg).2 ⟨fun j hj hs => absurd hs (hfirst j hj), Or.inr ⟨hsize, m, hm, hv⟩⟩
+    (hsize : G.size ≤ maxGroup) (m : UInt64) (hm : chainMaskU64 G i = some m) (K arg : Nat)
+    (hv : X.verify K (X.groupMsg (X.txid G i) m) arg = true) : X.perSenderGroupAccepts K G i arg :=
+  (X.perSenderGroupAccepts_iff K G i arg).2 ⟨fun j hj hs => absurd hs (hfirst j hj), Or.inr ⟨hsize, m, hm, hv⟩⟩
 
 /-- The model verifies what `sig` holds. -/
 theorem env_verify (st : (Addr → Addr) → Group → Nat → Addr → Addr)
@@ -324,13 +324,13 @@ theorem accepted : E.accepts s0 G0 L0 where
     · exact ⟨⟨follows E G0 6 2 (by decide) rfl (by decide) 0 1, Or.inr rfl⟩, by decide⟩
     · omega
 
-/-- `v2_sound`'s hypotheses can all hold, with a follower in the group. -/
-theorem v2_assumptions_consistent :
-    ∃ (E : Env) (S : Signer E) (K : Key), Common E S K ∧ V2Chain E ∧ V2Signer E S K ∧
+/-- `perSenderGroup_sound`'s hypotheses can all hold, with a follower in the group. -/
+theorem perSenderGroup_assumptions_consistent :
+    ∃ (E : Env) (S : Signer E) (K : Key), Common E S K ∧ PerSenderGroupChain E ∧ PerSenderGroupSigner E S K ∧
       ∃ s0 G L, E.accepts s0 G L ∧
-        ∃ i h arg, i < G.size ∧ L i = .lsig (.v2 K h) arg ∧
+        ∃ i h arg, i < G.size ∧ L i = .lsig (.perSenderGroup K h) arg ∧
           ∃ j, j < i ∧ G.sender j = G.sender i :=
-  ⟨E, S, 0, common, v2chain signed0, v2signer, s0, G0, L0, accepted,
+  ⟨E, S, 0, common, perSenderGroupChain signed0, perSenderGroupSigner, s0, G0, L0, accepted,
     1, 0, 0, by decide, rfl, 0, by decide, rfl⟩
 
 end GroupAuth.Witness

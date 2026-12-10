@@ -3,13 +3,13 @@ import GroupAuth.Chain
 /-!
 # The program's decision at a position
 
-`outcome` is what the v2 check does at position `i` of `G` before it reads a
+`outcome` is what the perSenderGroup check does at position `i` of `G` before it reads a
 signature: it faults, accepts as a follower, or, as the leader, checks its
-arguments over its TxID and a mask. `v2Accepts_outcome` proves that
-`v2Accepts` is exactly that decision, so the program's branch on the scan's
+arguments over its TxID and a mask. `perSenderGroupAccepts_outcome` proves that
+`perSenderGroupAccepts` is exactly that decision, so the program's branch on the scan's
 flag and the leader's size check are part of what `outcome` computes.
 
-The conformance vectors, `vectors/v2.json`, are `outcome` and `chainMaskU64`
+The conformance vectors, `vectors/perSenderGroup.json`, are `outcome` and `chainMaskU64`
 evaluated over a set of groups (`Vectors.lean`). An implementation whose
 program agrees with them agrees there with the program the proof reasons
 about.
@@ -17,7 +17,7 @@ about.
 
 namespace GroupAuth
 
-/-- What the v2 check does at a position, before it reads a signature. -/
+/-- What the perSenderGroup check does at a position, before it reads a signature. -/
 inductive Outcome where
   /-- The program fails, whatever the arguments. -/
   | fault
@@ -28,13 +28,13 @@ inductive Outcome where
   | leader (mask : UInt64)
   deriving DecidableEq, Repr
 
-/-- The v2 check's decision at position `i` of `G`. -/
+/-- The perSenderGroup check's decision at position `i` of `G`. -/
 def outcome (G : Group) (i : Nat) : Outcome :=
   match scan G i with
   | none => .fault
   | some true => .follower
   | some false =>
-    if G.size ≤ maxGroupV2 then
+    if G.size ≤ maxGroup then
       match chainMaskU64 G i with
       | some m => .leader m
       | none => .fault
@@ -46,10 +46,10 @@ def Outcome.accepts (E : Env) (K : Key) (G : Group) (i arg : Nat) : Outcome → 
   | .follower => True
   | .leader m => E.verify K (E.groupMsg (E.txid G i) m) arg = true
 
-/-- The v2 check accepts exactly when its decision at the position does. -/
-theorem v2Accepts_outcome (E : Env) (K : Key) (G : Group) (i arg : Nat) :
-    E.v2Accepts K G i arg ↔ (outcome G i).accepts E K G i arg := by
-  unfold Env.v2Accepts outcome
+/-- The perSenderGroup check accepts exactly when its decision at the position does. -/
+theorem perSenderGroupAccepts_outcome (E : Env) (K : Key) (G : Group) (i arg : Nat) :
+    E.perSenderGroupAccepts K G i arg ↔ (outcome G i).accepts E K G i arg := by
+  unfold Env.perSenderGroupAccepts outcome
   cases hs : scan G i with
   | none =>
     refine ⟨fun h => ?_, False.elim⟩
@@ -58,7 +58,7 @@ theorem v2Accepts_outcome (E : Env) (K : Key) (G : Group) (i arg : Nat) :
     cases b with
     | true => exact ⟨fun _ => trivial, fun _ => Or.inl rfl⟩
     | false =>
-      by_cases hsize : G.size ≤ maxGroupV2
+      by_cases hsize : G.size ≤ maxGroup
       · rw [ite_eq_left hsize]
         cases hm : chainMaskU64 G i with
         | none =>
