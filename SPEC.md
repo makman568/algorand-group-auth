@@ -1,6 +1,6 @@
 # One Signature per Sender per Group: Group Authorization for Algorand LogicSig Accounts
 
-**Version:** 1.0.0. A wording fix is a patch release, an addition that
+**Version:** 1.1.0. A wording fix is a patch release, an addition that
 changes neither the program nor the vectors a minor one, and any change to the
 program or the vectors a new major version.
 
@@ -492,6 +492,23 @@ per-transaction one under those assumptions. A composition's rules only add
 conditions, so neither proof needs them, and the theorem holds for every
 composition. The proof is in [`proof/`](proof/README.md); section 8.2 says
 what it checks.
+
+**Proof sketch for `v2_sound`.** Suppose the chain accepts group `G` with
+position `i` under key `K`'s group program. Its scan passed, so no earlier
+transaction from its sender sets `RekeyTo` or `CloseRemainderTo`. Let `l` be
+the sender's first transaction in `G` (at or before `i`): `l` was accepted, so
+by programs and applications apart its authorizer is not an application's
+account, and by the stable-authorizer assumption the sender's authorizer stays
+constant from `l` to `i`. By program-address collision resistance and no native
+authorization for a program's address, `l` runs that same program; having no
+earlier transaction from the sender, it takes the leader path, checks that `G`
+holds at most `MAX_GROUP` transactions, and verifies `K`'s signature over
+`GM(TxID_l, mask)`. By unforgeability, S1 to S3, collision resistance of `GM`
+and TxIDs, and the chain's group-ID and no-duplicate rules, the signer approved
+`l` and every position whose bit is set in `mask` in `G`. Since the uint64 mask
+matches the sender's later positions in any group of at most 64, and
+`MAX_GROUP` is 16, the signer approved `i` under `K` whether `i = l` or
+`l < i`.
 
 ### 7.2 Why each guard is needed
 
