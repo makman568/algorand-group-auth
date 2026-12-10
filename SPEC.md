@@ -1,6 +1,6 @@
 # One Signature per Sender per Group: Group Authorization for Algorand LogicSig Accounts
 
-**Version:** 1.1.0. A wording fix is a patch release, an addition that
+**Version:** 1.0.0. A wording fix is a patch release, an addition that
 changes neither the program nor the vectors a minor one, and any change to the
 program or the vectors a new major version.
 
