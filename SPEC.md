@@ -1,8 +1,9 @@
 # One Signature per Sender per Group: Group Authorization for Algorand LogicSig Accounts
 
-**Version:** 1.0.0. A wording fix is a patch release, an addition that
-changes neither the program nor the vectors a minor one, and any change to the
-program or the vectors a new major version.
+**Version:** 1.0.0. The version names the protocol: the programs, the
+messages, the parameters and the signer requirements. A change to any of them
+is a new version. Explanation, the proof's presentation and wording are not
+part of the design and do not change it.
 
 This document specifies a LogicSig program that signs once per sender per
 group: one signature authorizes every transaction one account sends in an
