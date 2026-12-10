@@ -109,8 +109,9 @@ from 0, as the mask's bits do. `||` is byte concatenation and
 *The account* is the `Sender` the transactions in question share; *the
 sender* means the same. *The group program* is the one this document
 specifies, which signs once per sender per group, and *the per-transaction
-program* the usual one, which signs every transaction. The proof calls them
-v2 and v1.
+program* the usual one, which signs every transaction. **v1** represents the
+original per-transaction signing scheme; **v2** represents the new
+per-sender-per-group signing scheme.
 
 ## 2. Parameters
 
