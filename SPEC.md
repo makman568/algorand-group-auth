@@ -203,8 +203,16 @@ the theorem.
 
 ### 4.1 The per-transaction program (perTxn)
 
-The baseline: the arguments verify as `K`'s signature over the transaction's
-own TxID. It is what the group program is compared with.
+The baseline: arguments `0` to `s - 1` verify as `K`'s signature over the
+transaction's own TxID. It is what the group program is compared with.
+
+In pseudocode, where `verify(K, m, sig)` returns true when `sig` verifies as
+`K`'s signature over `m` (and false or a failure otherwise):
+
+```
+perTxn(G, i, args):
+    return verify(K, G[i].TxID, args[0 .. s - 1])
+```
 
 ### 4.2 The group program (perSenderGroup)
 
@@ -219,6 +227,28 @@ argument:
    transactions. Then compute the follower mask (section 3) and accept exactly
    when arguments `0` to `s - 1` verify as `K`'s signature over
    `GM(TxID_i, mask)`.
+
+In pseudocode, where `assert` fails the program immediately:
+
+```
+perSenderGroup(G, i, args):
+    found = false
+    for k = 0 to i - 1:
+        if G[k].Sender == G[i].Sender:
+            assert G[k].RekeyTo == ZeroAddress
+            assert G[k].CloseRemainderTo == ZeroAddress
+            found = true
+
+    if found:
+        return true                        // follower
+
+    assert len(G) <= MAX_GROUP             // leader
+    mask = 0                               // uint64
+    for j = i + 1 to len(G) - 1:
+        if G[j].Sender == G[i].Sender:
+            mask |= 1 << j
+    return verify(K, GM(G[i].TxID, mask), args[0 .. s - 1])
+```
 
 Leaders and followers are per sender (section 1.2): the check groups
 transactions by `Sender` alone, never by authorizer or key. Two accounts
