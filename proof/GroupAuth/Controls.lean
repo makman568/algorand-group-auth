@@ -8,8 +8,10 @@ full, and shows a perSenderGroup position the chain accepts and the signer never
 
 * `mask_clause_needed`: the mask clause of `PerSenderGroupSigner`;
 * `auth_stable_needed`: `PerSenderGroupChain.auth_stable`;
-* `grouped_needed`: `accepts.grouped`, a group ID on every group of more than
-  one transaction;
+* `grouped_needed`: the chain's `accepts.grouped`, a group ID on every group of
+  more than one transaction;
+* `group_id_clause_needed`: the group-ID clause of `PerSenderGroupSigner` (S2),
+  with the chain's `accepts.grouped` kept;
 * `distinct_needed`: `accepts.distinct`;
 * `size_guard_needed`: the leader's size check, `G.size ≤ maxGroup`.
 
@@ -154,6 +156,47 @@ theorem grouped_needed :
         (env_verify _ _ _ _ _ ⟨rfl, rfl⟩), Or.inl rfl⟩, by decide⟩
     · exact ⟨(rfl : 28 % 4 = 0), by decide⟩
     · omega
+
+/-- The signer approved position 0 of the ungrouped pair `Gbad` and signed its
+leader message, which is `signedLone`'s: an ungrouped TxID covers the
+transaction alone. It never approved the lone transaction `Glone`. -/
+def Spair : Signer Elone where
+  approved K G j := K = 0 ∧ G = Gbad ∧ j = 0
+  signed := signedLone
+
+def Llone : Nat → Auth := fun _ => .lsig (.perSenderGroup 0 0) 0
+
+/-- Without the signer's group-ID clause, and with the chain's kept in full: a
+signer that approves a position of an ungrouped pair signs a TxID that covers
+the transaction alone, and the chain accepts that transaction sent alone, which
+the signer never approved. The signer's clause is spelled out with the group-ID
+condition left out. -/
+theorem group_id_clause_needed :
+    Common Elone Spair 0 ∧ PerSenderGroupChain Elone ∧
+      (∀ m, Spair.signed 0 m →
+        (∃ G l M, l < G.size ∧ m = Elone.groupMsg (Elone.txid G l) M ∧
+          Spair.approved 0 G l ∧ ∀ j, M.toNat.testBit j = true → Spair.approved 0 G j) ∨
+        ∀ t M, m ≠ Elone.groupMsg t M) ∧
+      Elone.accepts s0 Glone Llone ∧ 0 < Glone.size ∧
+      Llone 0 = .lsig (.perSenderGroup 0 0) 0 ∧ ¬ Spair.approved 0 Glone 0 := by
+  refine ⟨⟨fun m _ h => of_decide_eq_true (p := signedLone 0 m) h, env_txid_cr _ _⟩,
+    perSenderGroupChain signedLone, ?_, ?_, by decide, rfl,
+    fun ⟨_, h, _⟩ => absurd h (by decide)⟩
+  · intro m ⟨_, hm⟩
+    refine Or.inl ⟨Gbad, 0, 0, by decide, hm, ⟨rfl, rfl, rfl⟩, ?_⟩
+    intro j hj
+    rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_testBit] at hj
+    cases hj
+  · refine ⟨fun h => absurd h (by decide), ?_, ?_⟩
+    · intro i j hi hj _
+      have hi : i < 1 := hi
+      have hj : j < 1 := hj
+      omega
+    · intro i hi
+      have hi : i < 1 := hi
+      obtain rfl : i = 0 := by omega
+      exact ⟨⟨leads Elone Glone 0 (by decide) (by decide) 0 (by decide) 0 0
+        (env_verify _ _ _ _ _ ⟨rfl, rfl⟩), Or.inl rfl⟩, by decide⟩
 
 /-! ## Distinct transactions -/
 

@@ -25,6 +25,7 @@ under `K`, in that group.**
 | `mask_clause_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `auth_stable_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `grouped_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
+| `group_id_clause_needed` | `GroupAuth/Controls.lean` | `propext`, `Quot.sound` |
 | `distinct_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `size_guard_needed` | `GroupAuth/Controls.lean` | `propext`, `Quot.sound` |
 | `perSenderGroupAcceptsUpTo_max` | `GroupAuth/Controls.lean` | `propext` |
@@ -61,9 +62,12 @@ under `K`, in that group.**
     positions in its mask.
   - **`auth_stable_needed`:** an account's authorizer moves onto the program
     with no rekey, so a native transaction stands in for the leader.
-  - **`grouped_needed`:** a larger group without its group ID. A lone
-    transaction's TxID covers it alone, so its signature is accepted inside
-    the group.
+  - **`grouped_needed`:** the chain accepts a larger group without its group
+    ID. A lone transaction's TxID covers it alone, so its signature is
+    accepted inside the group.
+  - **`group_id_clause_needed`:** the signer signs for a position of a larger
+    group without its group ID. That TxID covers the transaction alone, so the
+    chain accepts the transaction sent alone, which the signer never approved.
   - **`distinct_needed`:** the same transaction twice. One TxID names both
     positions.
   - **`size_guard_needed`:** a leader that accepts a group of 65 from one

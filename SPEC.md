@@ -95,6 +95,10 @@ account's transactions, decided by their `Sender` alone:
   program in the group.** A follower after one is refused. A later transaction
   the account authorizes another way, such as by the new authorizer after a
   rekey, doesn't run the program.
+- **No rekey to the program and spend under it in one group.** The rekey is an
+  earlier transaction from the sender with `RekeyTo` set, so the spending
+  transaction's scan fails, even where it would be the leader. The account
+  spends under the program from a later group.
 - **Checking a follower offline needs the whole group:** its leader, the
   earlier transactions' `RekeyTo` and `CloseRemainderTo`, and the leader's
   message.
@@ -124,7 +128,8 @@ A deployment fixes:
   and it MUST keep group-auth messages apart from every other message the key
   signs (requirement S3 in section 5). It MUST NOT start with `"TX"`, `"TG"` or
   any other prefix Algorand uses for hashed or signed data. A tag of the form
-  `<NAME>_GROUP_AUTH_V1`, in ASCII, meets that. The vectors in this repository
+  `<NAME>_GROUP_AUTH_V1`, in ASCII, meets that when `<NAME>` doesn't itself
+  start with such a prefix. The vectors in this repository
   don't depend on it.
 - **The signature scheme and its verifier, `VERIFY`:** TEAL that pushes the
   message by `callsub group_auth_msg`, reads the signature from the first `s`
@@ -207,7 +212,8 @@ The baseline: arguments `0` to `s - 1` verify as `K`'s signature over the
 transaction's own TxID. It is what the group program is compared with.
 
 In pseudocode, where `verify(K, m, sig)` returns true when `sig` verifies as
-`K`'s signature over `m` (and false or a failure otherwise):
+`K`'s signature over `m` (and false or a failure otherwise), and
+`args[0 .. s - 1]` is arguments `0` to `s - 1` inclusive:
 
 ```
 perTxn(G, i, args):
@@ -273,7 +279,9 @@ which wraps, so a follower at position 64 or later would drop out of the mask
 without failing. The leader's own check keeps every group it signs for within
 the mask, whatever consensus allows. Consensus allows 16 today, so the check
 refuses no group the chain would otherwise accept. The proof of the mask holds
-up to 64, so a later version could raise the bound that far.
+up to 64, but the reference program's last shift, by the leader's position
+plus one, fails for a leader at position 63. A later version could raise the
+bound to 63 with the program unchanged.
 
 ### 4.3 Reference program
 
@@ -417,18 +425,26 @@ signer that meets S1 to S3.
   message with `K` only as `GM(TxID_l, M)` for a position `l` of a group `G`
   that it approved under `K`, with every position whose bit is set in `M` one
   it approved under `K` in `G`. It MUST build `M` from the positions it
-  approved, never from the group's transactions. A mask built from the group
-  always equals the one the leader computes, so the chain could no longer
-  refuse a signature over a group in which the signer missed a follower.
+  approved, never from the group's transactions: a bit for each position after
+  `l`, from `l`'s sender, that it approved under `K`. Positions from other
+  senders stay out of `M` even when approved under `K`, since the leader's
+  mask holds only its own sender's. A mask built from the group always equals
+  the one the leader computes, so the chain could no longer refuse a signature
+  over a group in which the signer missed a follower.
 - **S2, a group ID on every larger group.** The signer MUST sign only for a
-  lone transaction or for a group whose transactions carry its group ID: it
-  computes the ID, or recomputes and checks the one it is given.
+  group whose transactions carry its group ID, or for a lone transaction that
+  carries no group ID or its own as a group of one. It computes the ID, or
+  recomputes and checks the one it is given, whenever a transaction carries
+  one, a lone transaction included. A transaction that carries a larger
+  group's ID is a position in that group, and the signer approves it there or
+  not at all.
 - **S3, domain separation.** Every other message the signer signs with `K`
   MUST differ from every group-auth message. A key used for the group program
-  SHOULD sign nothing else. If it does, each other message's hash input MUST
-  start with a prefix no group-auth message's input starts with. A TxID's
-  input, which starts with `"TX"`, meets that, given the tag rules in
-  section 2.
+  SHOULD sign nothing else. If it signs other hashes, each one's input MUST
+  start with a prefix no group-auth message's input starts with; by
+  collision resistance across domains (section 6) their hashes then differ
+  from every group-auth message. A TxID's input, which starts with `"TX"`,
+  meets that, given the tag rules in section 2.
 
 Layered checks, which the theorem doesn't need, but which keep the signer
 from signing for a group the chain would refuse and surface a fault in its own
@@ -465,15 +481,18 @@ go-algorand's.
 - **Unforgeability:** a signature that verifies under `K`, through the TEAL
   verifier, is over a message the signer signed with `K`. The verifier is the
   same in both programs, so its soundness cancels out of the comparison.
-- **TxID collision resistance,** over groups of more than one transaction that
-  carry their group ID: one TxID is one transaction in one group. An ungrouped
-  transaction's TxID covers it alone, which is why the chain's group-ID rule
-  matters (below).
+- **TxID collision resistance,** over lone transactions and over groups of
+  more than one transaction that carry their group ID: one TxID is one
+  transaction in one group. An ungrouped transaction's TxID covers it alone,
+  which is why the chain's group-ID rule matters (below).
 
 **The group program, beyond those:**
 
 - **Group-auth message collision resistance:** `GM(t, M) = GM(t', M')` only
   when `t = t'` and `M = M'`.
+- **Collision resistance across domains:** SHA512/256 inputs that start with
+  different prefixes, such as a group-auth message's and a TxID's, hash to
+  different values. S3 rests on it when `K` also signs other hashes.
 - **Program-address collision resistance:** two programs never share an
   address.
 - **No native authorization for a program's address:** no signature, multisig
@@ -514,10 +533,13 @@ For either program, plain or composed: **a transaction the chain accepts under
 key `K`'s program is one the signer approved under `K`, in that group.**
 
 - `perTxn_sound`, the per-transaction program, from unforgeability, TxID
-  collision resistance, and a signer that signs a TxID with `K` only for a
-  position it approved, in a group that carries its group ID.
-- `perSenderGroup_sound`, the group program, from the same, the group program's
-  assumptions in section 6, and a signer meeting S1 to S3.
+  collision resistance, the chain's group-ID and no-duplicate rules, and a
+  signer that signs a TxID with `K` only for a position it approved, in a
+  group that carries its group ID.
+- `perSenderGroup_sound`, the group program, from unforgeability, TxID
+  collision resistance, the group program's assumptions and Algorand's
+  acceptance rules in section 6, and a signer meeting S1 to S3, which takes
+  the per-transaction signer's place.
 
 The conclusion is the same, so the group program is as sound as the
 per-transaction one under those assumptions. A composition's rules only add
@@ -531,16 +553,18 @@ earlier transaction from its sender sets `RekeyTo` or `CloseRemainderTo`. Let
 `l` be the sender's first transaction in `G` (at or before `i`): `l` was
 accepted, so by programs and applications apart its authorizer is not an
 application's account, and by the stable-authorizer assumption the sender's
-authorizer stays constant from `l` to `i`. By program-address collision
-resistance and no native authorization for a program's address, `l` runs that
-same program; having no earlier transaction from the sender, it takes the
-leader path, checks that `G` holds at most `MAX_GROUP` transactions, and
-verifies `K`'s signature over `GM(TxID_l, mask)`. By unforgeability, S1 to S3,
-collision resistance of `GM` and TxIDs, and the chain's group-ID and
-no-duplicate rules, the signer approved `l` and every position whose bit is set
-in `mask` in `G`. Since the uint64 mask matches the sender's later positions in
-any group of at most 64, and `MAX_GROUP` is 16, the signer approved `i` under
-`K` whether `i = l` or `l < i`.
+authorizer stays constant from `l` to `i`. By the chain's rule that each
+position's authorizer is its sender's in the state before it, at `l` and at
+`i`, and by program-address collision resistance and no native authorization
+for a program's address, `l` runs that same program; having no earlier
+transaction from the sender, it takes the leader path, checks that `G` holds at
+most `MAX_GROUP` transactions, and verifies `K`'s signature over
+`GM(TxID_l, mask)`. By unforgeability, S1 to S3, collision resistance of `GM`
+and TxIDs, and the chain's group-ID and no-duplicate rules, the signer approved
+`l` and every position whose bit is set in `mask` in `G`. Since the uint64 mask
+matches the sender's later positions in any group of at most 64, and
+`MAX_GROUP` is 16, the signer approved `i` under `K` whether `i = l` or
+`l < i`.
 
 ### 7.2 Why each guard is needed
 
@@ -550,9 +574,10 @@ assumption and in which the chain accepts a position the signer never approved:
 
 | Removed | What goes wrong |
 |---|---|
-| The mask in the leader's message (S1) | A signer that approves only the leader leaves its followers unapproved, and they pass. |
+| The signer's mask clause (S1) | A signer that approves only the leader leaves its followers unapproved, and they pass. |
 | The stable authorizer | An account signs its first transaction natively, its authorizer then moves to the program with no rekey, and its second transaction passes as a follower with no signature from `K` at all. |
-| A group ID on every larger group (S2, and the chain's rule) | A lone transaction's signature, over a TxID that covers it alone, is accepted inside a larger group. |
+| The chain's group-ID rule | A lone transaction's signature, over a TxID that covers it alone, is accepted inside a larger group. |
+| The signer's group-ID clause (S2) | A signer that approves a position of a larger group without its group ID signs a TxID that covers that transaction alone, and the transaction is accepted sent alone. |
 | No transaction twice | One TxID names two positions, so a message signed for one is accepted at the other. |
 | The leader's size check | In a group of 65 from one account the uint64 mask leaves out position 64, so a signer that approved the leader and every position in its mask leaves 64 unapproved, and the group is accepted. |
 
@@ -567,7 +592,9 @@ assumption and in which the chain accepts a position the signer never approved:
 - **The assumptions in section 6.** They are about the signature scheme, the
   hash functions and go-algorand, and are stated, not proved.
 - **The signer's implementation.** S1 to S3 are hypotheses of the theorem. An
-  implementation shows it meets them by its own means.
+  implementation shows it meets them by its own means, except that S3's
+  separation of hash inputs rests on collision resistance across domains
+  (section 6).
 - **Liveness.** The theorem says what the chain accepts, not that it accepts
   an honest group. A consistency witness shows the assumptions can all hold
   with a follower accepted, so the theorem isn't vacuous.

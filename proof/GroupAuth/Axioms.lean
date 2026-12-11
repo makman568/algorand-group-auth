@@ -64,6 +64,10 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms Controls.grouped_needed
 
+/-- info: 'GroupAuth.Controls.group_id_clause_needed' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Controls.group_id_clause_needed
+
 /-- info: 'GroupAuth.Controls.distinct_needed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Controls.distinct_needed

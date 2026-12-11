@@ -23,7 +23,7 @@ check.
 
 namespace GroupAuth
 
-/-- What both versions assume, for key `K`. -/
+/-- What both schemes assume, for key `K`. -/
 structure Common (E : Env) (S : Signer E) (K : Key) : Prop where
   /-- Unforgeability of `K`, with the TEAL verifier sound: a signature that
   verifies under `K` is over a message the signer signed with `K`. -/
