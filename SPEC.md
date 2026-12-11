@@ -485,14 +485,17 @@ go-algorand's.
   more than one transaction that carry their group ID: one TxID is one
   transaction in one group. An ungrouped transaction's TxID covers it alone,
   which is why the chain's group-ID rule matters (below).
+- **Collision resistance across domains:** SHA512/256 inputs that start with
+  different prefixes, such as a TxID's and a group-auth message's, hash to
+  different values. A signer that signs other hashes with `K` rests on it to
+  keep them apart from the messages the program checks: TxIDs for the
+  per-transaction program (section 7.1), group-auth messages for the group
+  program (S3).
 
 **The group program, beyond those:**
 
 - **Group-auth message collision resistance:** `GM(t, M) = GM(t', M')` only
   when `t = t'` and `M = M'`.
-- **Collision resistance across domains:** SHA512/256 inputs that start with
-  different prefixes, such as a group-auth message's and a TxID's, hash to
-  different values. S3 rests on it when `K` also signs other hashes.
 - **Program-address collision resistance:** two programs never share an
   address.
 - **No native authorization for a program's address:** no signature, multisig
@@ -535,7 +538,9 @@ key `K`'s program is one the signer approved under `K`, in that group.**
 - `perTxn_sound`, the per-transaction program, from unforgeability, TxID
   collision resistance, the chain's group-ID and no-duplicate rules, and a
   signer that signs a TxID with `K` only for a position it approved, in a
-  group that carries its group ID.
+  group that carries its group ID, and signs nothing else with `K` that is a
+  TxID. Another hash meets that when its input starts with a prefix other than
+  `"TX"`, by collision resistance across domains.
 - `perSenderGroup_sound`, the group program, from unforgeability, TxID
   collision resistance, the group program's assumptions and Algorand's
   acceptance rules in section 6, and a signer meeting S1 to S3, which takes
@@ -591,10 +596,11 @@ assumption and in which the chain accepts a position the signer never approved:
   an implementation's own tests.
 - **The assumptions in section 6.** They are about the signature scheme, the
   hash functions and go-algorand, and are stated, not proved.
-- **The signer's implementation.** S1 to S3 are hypotheses of the theorem. An
-  implementation shows it meets them by its own means, except that S3's
-  separation of hash inputs rests on collision resistance across domains
-  (section 6).
+- **The signer's implementation.** S1 to S3, and the per-transaction signer
+  in section 7.1, are hypotheses of the theorems. An implementation shows it
+  meets them by its own means, except that keeping its other hashes apart from
+  the messages the program checks rests on collision resistance across
+  domains (section 6).
 - **Liveness.** The theorem says what the chain accepts, not that it accepts
   an honest group. A consistency witness shows the assumptions can all hold
   with a follower accepted, so the theorem isn't vacuous.

@@ -92,6 +92,7 @@ whole environment. `SPEC.md` section 6 explains them.
 |---|---|
 | Unforgeability | `Common.unforgeable` |
 | TxID collision resistance | `Common.txid_cr` |
+| Collision resistance across domains | no field of its own: it lets a signer that signs other hashes with `K` meet the last branch of `PerTxnSigner.signs_approved` and of `PerSenderGroupSigner.signs_approved` |
 | Group-auth message collision resistance | `PerSenderGroupChain.groupMsg_inj` |
 | Program-address collision resistance | `PerSenderGroupChain.progAddr_inj` |
 | No native authorization for a program's address | `PerSenderGroupChain.native_not_prog` |

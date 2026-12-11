@@ -17,8 +17,8 @@ its soundness is part of `Common.unforgeable` and cancels out of the
 comparison. A composed host's rules only add conditions, so neither proof
 needs them. `GroupAuth.Witness` shows the assumptions hold together, and
 `GroupAuth.Controls` that `perSenderGroup_sound` fails without the mask clause,
-`auth_stable`, the group-ID rule, distinct transactions or the leader's size
-check.
+`auth_stable`, the chain's group-ID rule, the signer's group-ID clause,
+distinct transactions or the leader's size check.
 -/
 
 namespace GroupAuth
