@@ -16,7 +16,12 @@ The groups:
 * every pattern over five to seven positions, with neither;
 * 32 groups of 16 and 32 of 17 over three senders, from a fixed generator,
   with about one position in eight rekeying and one in eight closing;
-* 65 positions from one sender, the size check's negative control.
+* 65 positions from one sender, the size check's negative control;
+* 16 groups of each size from 8 to 15 over four senders, and 16 of 16 and 16
+  of 17 over eight, from the same generator with its own seed;
+* at each size from 8 to 17, three shapes: every position its own sender, so
+  every one a leader; one sender, then a second at the last two positions, so
+  a leader just before the end; and four senders in turn.
 -/
 
 open GroupAuth
@@ -45,14 +50,27 @@ def mkGroup (senders : List Nat) (flags : List (Bool × Bool)) : Group :=
 /-- A 64-bit linear congruential generator; only its high bits are used. -/
 def lcg (x : Nat) : Nat := (x * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
 
-/-- `n` positions over senders 1 to 3, each rekeying or closing with
+/-- `n` positions over senders 1 to `k`, each rekeying or closing with
 probability one in eight, from seed `x`. -/
-def sample (n x : Nat) : List Nat × List (Bool × Bool) × Nat :=
+def sample (k n x : Nat) : List Nat × List (Bool × Bool) × Nat :=
   (List.range n).foldl (fun (ss, fs, x) _ =>
     let x1 := lcg x
     let x2 := lcg x1
     let f := x2 / 2 ^ 61
-    (ss ++ [x1 / 2 ^ 32 % 3 + 1], fs ++ [(f == 0, f == 1)], x2)) ([], [], x)
+    (ss ++ [x1 / 2 ^ 32 % k + 1], fs ++ [(f == 0, f == 1)], x2)) ([], [], x)
+
+/-- Groups over senders 1 to `k`, one of each size in `sizes`, from seed `x`. -/
+def sampled (k : Nat) (sizes : List Nat) (x : Nat) : List Group :=
+  (sizes.foldl
+    (fun (acc, x) n => let (ss, fs, x') := sample k n x; (acc ++ [mkGroup ss fs], x'))
+    ([], x)).1
+
+/-- The three shapes of `n` positions with no rekey or close-out. -/
+def shapes (n : Nat) : List Group :=
+  let none := List.replicate n (false, false)
+  [mkGroup ((List.range n).map (· + 1)) none,
+   mkGroup (List.replicate (n - 2) 1 ++ [2, 2]) none,
+   mkGroup ((List.range n).map (· % 4 + 1)) none]
 
 def hex64 (m : UInt64) : String :=
   let digits := (Nat.toDigits 16 m.toNat)
@@ -82,11 +100,12 @@ def groups : List Group :=
     (patterns (k + 1)).flatMap fun p => (flagLists (k + 1)).map (mkGroup p)
   let medium := [5, 6, 7].flatMap fun n =>
     (patterns n).map fun p => mkGroup p (List.replicate n (false, false))
-  let sampled := ([16, 17].flatMap fun n => List.replicate 32 n).foldl
-    (fun (acc, x) n => let (ss, fs, x') := sample n x; (acc ++ [mkGroup ss fs], x'))
-    ([], 20261209)
+  let threeSenders := sampled 3 ([16, 17].flatMap fun n => List.replicate 32 n) 20261209
   let big := mkGroup (List.replicate 65 1) (List.replicate 65 (false, false))
-  small ++ medium ++ sampled.1 ++ [big]
+  let moreSenders := sampled 4 ((List.range 8).flatMap fun k => List.replicate 16 (k + 8)) 20261211 ++
+    sampled 8 ([16, 17].flatMap fun n => List.replicate 16 n) 20261212
+  let shaped := (List.range 10).flatMap fun k => shapes (k + 8)
+  small ++ medium ++ threeSenders ++ [big] ++ moreSenders ++ shaped
 
 def main : IO Unit := do
   IO.println "{"

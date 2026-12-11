@@ -607,7 +607,7 @@ assumption and in which the chain accepts a position the signer never approved:
 ### 8.1 Test vectors
 
 [`vectors/perSenderGroup.json`](vectors/perSenderGroup.json) holds the group
-check's decision at every position of 5,393 groups. The proof's `outcome` and
+check's decision at every position of 5,583 groups. The proof's `outcome` and
 `chainMaskU64` produce it (`proof/Vectors.lean`), and
 `perSenderGroupAccepts_outcome` proves `outcome` is the check the theorem
 reasons about.
@@ -633,20 +633,26 @@ Each group gives, per position, its sender as a small number, whether
 - every pattern over five to seven positions, with neither;
 - 32 groups of 16 and 32 of 17 over three senders, from a fixed generator,
   with about one position in eight rekeying and one in eight closing;
-- 65 positions from one sender.
+- 65 positions from one sender;
+- 16 groups of each size from 8 to 15 over four senders, and 16 of 16 and 16
+  of 17 over eight, from the same generator;
+- at each size from 8 to 17, every position its own sender; one sender, then a
+  second at the last two positions; and four senders in turn.
 
 To check a program against them, build each group with a distinct address for
-each sender number, a nonzero address in each `RekeyTo` and
-`CloseRemainderTo` that is set, and distinct transactions, for example by
-note. Give groups of up to 16 their group ID; past 16 SDKs compute none, and a
-stand-in serves, since the check reads only the group's size and
-transactions. Consensus refuses groups of more than 16, so those vectors need
-an AVM evaluator run directly, not a node or a dry run that applies the limit.
-At each position, run the program with a signature over some other message
-and, where `masks[i]` is not null, with a valid signature over
-`GM(TxID_i, masks[i])`. A *fault* refuses both; a *follower* accepts both; a
-*leader* accepts the valid one and refuses the other. `masks[i]` is null only
-at followers.
+each sender number, a nonzero address in each `RekeyTo` and `CloseRemainderTo`
+that is set, and distinct transactions, for example by note. Give groups of up
+to 16 their group ID; past 16 SDKs compute none, and a stand-in serves, since
+the check reads only the group's size and transactions. Consensus refuses
+groups of more than 16, so those vectors need an AVM evaluator run directly,
+not a node or a dry run that applies the limit. At each position, run the
+program three ways: with no arguments, with a signature over some other
+message, and, where `masks[i]` is not null, with a valid signature over
+`GM(TxID_i, masks[i])`. A *fault* refuses every run; a *follower* accepts every
+run; a *leader* accepts the valid signature and refuses the other two.
+`masks[i]` is null only at followers. A follower is attached on chain with no
+arguments, so the first run catches a program that reads an argument before it
+takes the follower path.
 
 ### 8.2 The proof
 
