@@ -137,17 +137,22 @@ def authAccepts (G : Group) (i : Nat) : Auth → Prop
   | .lsig (.other _) _ => True
   | .native a => E.nativeOk a
 
-/-- The chain accepts group `G`, authorized position by position by `L`, from
-state `s0`. -/
-structure accepts (s0 : E.State) (G : Group) (L : Nat → Auth) : Prop where
+/-- The chain's group rules the group theorems need: all but the rule against
+a transaction twice. -/
+structure authorized (s0 : E.State) (G : Group) (L : Nat → Auth) : Prop where
   /-- A group of more than one transaction carries a group ID. -/
   grouped : 1 < G.size → G.grouped = true
-  /-- No transaction appears twice. -/
-  distinct : ∀ i j, i < G.size → j < G.size → G.txn i = G.txn j → i = j
   /-- Each position's authorization passes, and its authorizer is its sender's
   in the state the earlier positions leave. -/
   positions : ∀ i, i < G.size →
     E.authAccepts G i (L i) ∧ E.authorizer (L i) = E.auth (E.stateAt s0 G i) (G.sender i)
+
+/-- The chain accepts group `G`, authorized position by position by `L`, from
+state `s0`. -/
+structure accepts (s0 : E.State) (G : Group) (L : Nat → Auth) : Prop
+    extends E.authorized s0 G L where
+  /-- No transaction appears twice. -/
+  distinct : ∀ i j, i < G.size → j < G.size → G.txn i = G.txn j → i = j
 
 end Env
 

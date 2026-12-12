@@ -268,15 +268,15 @@ theorem perSenderGroupSigner : PerSenderGroupSigner E S 0 := by
   intro m ⟨_, hm⟩
   refine Or.inl ?_
   rcases hm with rfl | rfl | rfl
-  · refine ⟨G0, 0, 34, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, ?_⟩
+  · refine ⟨G0, 0, 34, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, by decide, ?_⟩
     intro j hj
     have := testBit_below 34 6 (by decide) (fun j => j = 1 ∨ j = 5) (by decide) j hj
     exact ⟨rfl, rfl, by omega⟩
-  · refine ⟨G0, 2, 64, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, ?_⟩
+  · refine ⟨G0, 2, 64, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, by decide, ?_⟩
     intro j hj
     have := testBit_below 64 7 (by decide) (fun j => j = 6) (by decide) j hj
     exact ⟨rfl, rfl, by omega⟩
-  · refine ⟨G0, 4, 0, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, ?_⟩
+  · refine ⟨G0, 4, 0, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, by decide⟩, by decide, ?_⟩
     intro j hj
     rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_testBit] at hj
     cases hj
@@ -332,5 +332,46 @@ theorem perSenderGroup_assumptions_consistent :
           ∃ j, j < i ∧ G.sender j = G.sender i :=
   ⟨E, S, 0, common, perSenderGroupChain signed0, perSenderGroupSigner, s0, G0, L0, accepted,
     1, 0, 0, by decide, rfl, 0, by decide, rfl⟩
+
+/-! ## An account under the program when the group starts -/
+
+/-- The witness's ledger and group, where application address 2 can also be
+signed for natively, so `native_not_app` fails. -/
+abbrev ELocal : Env := { E with nativeOk := fun a => E.nativeOk a ∨ a = 2 }
+
+def SLocal : Signer ELocal where
+  approved := S.approved
+  signed := signed0
+
+/-- Account 24 starts under the composed program. The first two positions
+come from another sender, then 24 leads at 2 and closes at 6. -/
+theorem local_protection_witness :
+    ¬ PerSenderGroupChain ELocal ∧ ELocal.accepts s0 G0 L0 ∧
+      SLocal.approved 0 G0 6 := by
+  have ch := perSenderGroupChain signed0
+  have acc : ELocal.accepts s0 G0 L0 := by
+    refine ⟨⟨accepted.grouped, ?_⟩, accepted.distinct⟩
+    intro i hi
+    obtain ⟨ok, auth⟩ := accepted.positions i hi
+    have same : ELocal.stateAt s0 G0 i = E.stateAt s0 G0 i := by
+      clear ok auth hi
+      induction i with
+      | zero => rfl
+      | succ i ih => rw [Env.stateAt, ih, Env.stateAt]
+    rw [same]
+    refine ⟨?_, auth⟩
+    cases eq : L0 i with
+    | native a => rw [eq] at ok; exact Or.inl ok
+    | lsig p arg => rw [eq] at ok; cases p <;> exact ok
+  refine ⟨fun bad => bad.native_not_app 2 (Or.inr rfl) (by decide), acc, ?_⟩
+  have hc : Common ELocal SLocal 0 := ⟨common.unforgeable, common.txid_cr⟩
+  have hs : PerSenderGroupSigner ELocal SLocal 0 := ⟨perSenderGroupSigner.signs_approved⟩
+  apply protected_at_entry ELocal SLocal 0 hc ch.groupMsg_inj hs s0 G0 L0
+    acc.toauthorized 6 (by decide) 1
+  · refine ⟨fun q => ch.progAddr_inj q _, ?_, ch.prog_not_app _⟩
+    exact fun hn => hn.elim (ch.native_not_prog _) (by decide)
+  · decide
+  · intro s j _ hna hne
+    exact ch.auth_stable s G0 j _ hna (fun h => hne h.1)
 
 end GroupAuth.Witness

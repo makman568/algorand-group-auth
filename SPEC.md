@@ -95,10 +95,13 @@ account's transactions, decided by their `Sender` alone:
   program in the group.** A follower after one is refused. A later transaction
   the account authorizes another way, such as by the new authorizer after a
   rekey, doesn't run the program.
-- **No rekey to the program and spend under it in one group.** The rekey is an
-  earlier transaction from the sender with `RekeyTo` set, so the spending
-  transaction's scan fails, even where it would be the leader. The account
-  spends under the program from a later group.
+- **No rekey to the program and spend under it in one group.** A rekey in the
+  group is an earlier transaction from the sender with `RekeyTo` set, so the
+  spending transaction's scan fails, even where it would be the leader. The
+  account spends under the program from a later group. An application that
+  holds the account can rekey it by an inner transaction instead; the
+  account's first transaction then sees no earlier one from it, and must
+  verify as the leader.
 - **Checking a follower offline needs the whole group:** its leader, the
   earlier transactions' `RekeyTo` and `CloseRemainderTo`, and the leader's
   message.
@@ -426,11 +429,12 @@ signer that meets S1 to S3.
   that it approved under `K`, with every position whose bit is set in `M` one
   it approved under `K` in `G`. It MUST build `M` from the positions it
   approved, never from the group's transactions: a bit for each position after
-  `l`, from `l`'s sender, that it approved under `K`. Positions from other
-  senders stay out of `M` even when approved under `K`, since the leader's
-  mask holds only its own sender's. A mask built from the group always equals
-  the one the leader computes, so the chain could no longer refuse a signature
-  over a group in which the signer missed a follower.
+  `l`, from `l`'s sender, that it approved under `K`, and no other. Bits `0` to
+  `l`, `l`'s own included, stay clear, and positions from other senders stay
+  out of `M` even when approved under `K`, since the leader's mask holds only
+  its own sender's. A mask built from the group always equals the one the
+  leader computes, so the chain could no longer refuse a signature over a
+  group in which the signer missed a follower.
 - **S2, a group ID on every larger group.** The signer MUST sign only for a
   group whose transactions carry its group ID, or for a lone transaction that
   carries no group ID or its own as a group of one. It computes the ID, or
@@ -458,7 +462,8 @@ bookkeeping before any signature:
   a transaction from the sender other than its last rekeys or closes it out.
   Any later transaction from that sender that uses the group program fails its
   scan. One authorized another way, such as by a new authorizer after a rekey,
-  is outside the program and the theorem.
+  is outside the program, but not outside `M`: the leader's mask still holds
+  its bit, so the group passes only if the signer approved it.
 
 A LogicSig sits outside every TxID and the group ID. Once the signer returns
 the leader's signature, anyone can attach `K`'s public program to any
@@ -470,11 +475,13 @@ walks through it.
 
 ## 6. Assumptions
 
-The theorem assumes the following. The cryptographic and signer assumptions
+The theorems assume the following. The cryptographic and signer assumptions
 are stated for the one key `K` the theorem is about; the chain's hold over the
 whole ledger. None is specific to this scheme's code: they describe the
-signature scheme, the hash functions and Algorand. File names are
-go-algorand's.
+signature scheme, the hash functions and Algorand, idealized as section 7.3
+says. File names are go-algorand's. Section 7.1 also gives a theorem for an
+account already under the program when the group starts, which needs the
+address assumptions only of that program's address.
 
 **Both programs:**
 
@@ -498,8 +505,9 @@ go-algorand's.
   when `t = t'` and `M = M'`.
 - **Program-address collision resistance:** two programs never share an
   address.
-- **No native authorization for a program's address:** no signature, multisig
-  or delegated LogicSig can be made for it.
+- **No native authorization for a program's address:** no signature, of any
+  native scheme, post-quantum ones included, multisig or delegated LogicSig
+  can be made for it.
 - **Programs and applications apart:** no program's address is an
   application's account, and no native authorization can be made for an
   application's account. An application's account is the address of any
@@ -514,7 +522,8 @@ go-algorand's.
 
 The stable authorizer is the assumption per-transaction signing never needs.
 A consensus change that gave another way to change an account's authorizer
-within a group would break the group program and not the per-transaction one.
+within a group would break the group program and not the per-transaction one,
+so each consensus upgrade needs checking against it.
 
 **Algorand's acceptance of a group,** which the proof models directly:
 
@@ -527,6 +536,9 @@ within a group would break the group program and not the per-transaction one.
 - each position's authorizer is its sender's authorizer in the state the
   group's earlier transactions leave, inner transactions included
   (`ledger/eval/eval.go`).
+
+The per-transaction theorem uses all of these (`Env.accepts`); the group
+program's need no rule against a transaction twice (`Env.authorized`).
 
 ## 7. Security
 
@@ -543,14 +555,19 @@ key `K`'s program is one the signer approved under `K`, in that group.**
   `"TX"`, by collision resistance across domains.
 - `perSenderGroup_sound`, the group program, from unforgeability, TxID
   collision resistance, the group program's assumptions and Algorand's
-  acceptance rules in section 6, and a signer meeting S1 to S3, which takes
-  the per-transaction signer's place.
+  group-ID and position rules in section 6, and a signer meeting S1 to S3,
+  which takes the per-transaction signer's place. It needs no rule against a
+  transaction twice.
+- `protected_at_entry`, the group program for an account it already
+  authorizes when the group starts, from fewer assumptions (below).
 
 The conclusion is the same, so the group program is as sound as the
 per-transaction one under those assumptions. A composition's rules only add
 conditions, so neither proof needs them, and the theorem holds for every
-composition. The proof is in [`proof/`](proof/README.md); section 8.2 says
-what it checks.
+composition. It says the signer approved the position under `K`, not that it
+approved a particular composition or LogicSig arguments, which no TxID
+covers. The proof is in [`proof/`](proof/README.md); section 8.2 says what it
+checks.
 
 **Proof sketch for `perSenderGroup_sound`.** Suppose the chain accepts group
 `G` with position `i` under key `K`'s group program. Its scan passed, so no
@@ -565,17 +582,62 @@ for a program's address, `l` runs that same program; having no earlier
 transaction from the sender, it takes the leader path, checks that `G` holds at
 most `MAX_GROUP` transactions, and verifies `K`'s signature over
 `GM(TxID_l, mask)`. By unforgeability, S1 to S3, collision resistance of `GM`
-and TxIDs, and the chain's group-ID and no-duplicate rules, the signer approved
-`l` and every position whose bit is set in `mask` in `G`. Since the uint64 mask
-matches the sender's later positions in any group of at most 64, and
-`MAX_GROUP` is 16, the signer approved `i` under `K` whether `i = l` or
-`l < i`.
+and TxIDs, and the chain's group-ID rule, the signer signed that message for a
+position `l'` of `G` holding `l`'s transaction. `l'` is not before `l`, the
+sender's first, nor after it, since `mask` would then hold `l'`'s bit, which
+S1 keeps clear; so the signer approved `l` and every position whose bit is set
+in `mask`. Since the uint64 mask matches the sender's later positions in any
+group of at most 64, and `MAX_GROUP` is 16, the signer approved `i` under `K`
+whether `i = l` or `l < i`. The proof's `leader_covers_sender` is the part
+from `l` on.
+
+**An account under the program when the group starts.** `protected_at_entry`
+starts from the account's authorizer before the group, not from position `i`.
+If `K`'s group program authorizes the account then, every transaction from the
+account in an accepted group is one the signer approved under `K`, those
+authorized another way after a rekey or close-out included. Every transaction
+before the account's first in the group is from another sender, so the
+program still authorizes the account at `l`, and the sketch above goes on from
+there. Beyond unforgeability, S1 to S3, collision resistance of `GM` and
+TxIDs, and the chain's group-ID and position rules, that needs only:
+
+- of the program's own address: no other program has it, no native
+  authorization can be made for it, and it is no application's account;
+- of the account: a transaction from another sender leaves its authorizer as
+  it is while that authorizer is no application's account, inner transactions
+  included.
+
+It assumes nothing of any other program's or application's address. An
+account moved onto the program during the group is outside it; the general
+theorem covers that case.
+
+#### Post-quantum deployment
+
+A post-quantum verifier protects the account only while nothing else can
+authorize for the program's address. The general theorem assumes that of
+every program's and application's address, and an application's address can
+be a valid Ed25519 public key, which a quantum-capable adversary could sign
+for. An account kept under the program can rest on `protected_at_entry`
+instead, which needs it of the program's address alone. Such an account is
+created at the program's address, or rekeyed to it in an earlier group, and
+not moved off it since.
+
+Check that address from the final program bytes, the verifier, the
+composition and any assembler salt included, before funding the account or
+rekeying to it: it must not be a valid Ed25519 public key. If it is, salt the
+program, which changes the address, and check again. From TEAL v13
+go-algorand's assembler salts programs this way, and the node has a safeguard
+of its own at submission, but neither is a consensus rule
+([Algorand's post-quantum account guide](https://dev.algorand.co/concepts/accounts/post-quantum/)).
+The check covers Ed25519 only: multisig, other native schemes and
+program-address collisions rest on their own assumptions.
 
 ### 7.2 Why each guard is needed
 
 The proof also shows, by counterexample, that `perSenderGroup_sound` fails
 without each of these. Each control is a concrete model that meets every other
-assumption and in which the chain accepts a position the signer never approved:
+assumption and in which the chain accepts a position the signer never
+approved; some use groups consensus refuses:
 
 | Removed | What goes wrong |
 |---|---|
@@ -583,8 +645,11 @@ assumption and in which the chain accepts a position the signer never approved:
 | The stable authorizer | An account signs its first transaction natively, its authorizer then moves to the program with no rekey, and its second transaction passes as a follower with no signature from `K` at all. |
 | The chain's group-ID rule | A lone transaction's signature, over a TxID that covers it alone, is accepted inside a larger group. |
 | The signer's group-ID clause (S2) | A signer that approves a position of a larger group without its group ID signs a TxID that covers that transaction alone, and the transaction is accepted sent alone. |
-| No transaction twice | One TxID names two positions, so a message signed for one is accepted at the other. |
+| S1's clear own bit, where a transaction may appear twice | With the same transaction at positions 0 and 1, a signer that approves only position 1 and signs its message with its own bit set (`0x02`) has signed what position 0, the leader, verifies. Algorand refuses a transaction twice, so on chain either rule is enough. |
 | The leader's size check | In a group of 65 from one account the uint64 mask leaves out position 64, so a signer that approved the leader and every position in its mask leaves 64 unapproved, and the group is accepted. |
+
+The size control shows the leader needs a bound, not that 16 is the only
+safe one: section 4.2 says why 63 would also serve.
 
 ### 7.3 What the proof does not cover
 
@@ -594,8 +659,15 @@ assumption and in which the chain accepts a position the signer never approved:
   makes that decision is tested, not proved: section 8's vectors check it over
   a fixed set of groups. The message's byte layout and the verifier are part of
   an implementation's own tests.
-- **The assumptions in section 6.** They are about the signature scheme, the
-  hash functions and go-algorand, and are stated, not proved.
+- **The assumptions in section 6.** They are stated, not proved, and the
+  cryptographic ones are idealized: no signature verifies but over a message
+  the signer signed, and the hashes never collide. Real schemes promise these
+  only against bounded adversaries, up to a small chance of failure, so for a
+  deployment the theorem holds of each execution with no forgery, no
+  collision and no other authorization for the program's address. The proof
+  gives no security level, bound or reduction for those events. The ledger
+  enters the model only through `Env.step`, inner transactions included; that
+  go-algorand meets section 6 rests on reading its code.
 - **The signer's implementation.** S1 to S3, and the per-transaction signer
   in section 7.1, are hypotheses of the theorems. An implementation shows it
   meets them by its own means, except that keeping its other hashes apart from
@@ -603,7 +675,9 @@ assumption and in which the chain accepts a position the signer never approved:
   domains (section 6).
 - **Liveness.** The theorem says what the chain accepts, not that it accepts
   an honest group. A consistency witness shows the assumptions can all hold
-  with a follower accepted, so the theorem isn't vacuous.
+  with a follower accepted, so the theorem isn't vacuous. A second applies
+  `protected_at_entry` where an unrelated application's address can be signed
+  for natively, so the general assumptions fail.
 - **The AVM's shifts past 64.** The model of the mask in groups past 64
   follows go-algorand's `opShiftLeft`: `shl 1` drops the top bit, and a shift
   of 64 or more fails. Within `MAX_GROUP` neither arises.
@@ -659,6 +733,17 @@ run; a *leader* accepts the valid signature and refuses the other two.
 `masks[i]` is null only at followers. A follower is attached on chain with no
 arguments, so the first run catches a program that reads an argument before it
 takes the follower path.
+
+[`test/avm_test.go`](test/avm_test.go) runs that check on go-algorand's AVM,
+at a pinned commit, in CI. It assembles the reference program and the Ed25519
+verifier from this document and runs every position of the 5,531 groups of at
+most 16 the three ways above, with real signatures. It also checks each
+accepted run's opcode cost against section 4.4 and the verifier's, signs each
+leader's message over a wrong mask, which must be refused, checks that a TEAL
+v13 build's address is not a valid Ed25519 public key, and checks that a lone
+transaction's signature doesn't serve it sent the other way, ungrouped or as
+a group of one. The 52 larger groups need an evaluator without the consensus
+limit.
 
 ### 8.2 The proof
 

@@ -14,6 +14,8 @@ under `K`, in that group.**
 |---|---|---|
 | `perTxn_sound` | `GroupAuth/Soundness.lean` | `propext` |
 | `perSenderGroup_sound` | `GroupAuth/Soundness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
+| `leader_covers_sender` | `GroupAuth/Soundness.lean` | `propext`, `Quot.sound` |
+| `protected_at_entry` | `GroupAuth/Soundness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `testBit_chainMask` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
 | `chainMask_lt` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
 | `chainMaskU64_toNat` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
@@ -22,20 +24,33 @@ under `K`, in that group.**
 | `perSenderGroupAccepts_outcome` | `GroupAuth/Outcome.lean` | `propext` |
 | `perSenderGroup_assumptions_consistent` | `GroupAuth/Witness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `dyn_moves` | `GroupAuth/Witness.lean` | `propext` |
+| `local_protection_witness` | `GroupAuth/Witness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `mask_clause_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `auth_stable_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `grouped_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `group_id_clause_needed` | `GroupAuth/Controls.lean` | `propext`, `Quot.sound` |
-| `distinct_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
+| `clear_bit_needed_without_distinct` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `size_guard_needed` | `GroupAuth/Controls.lean` | `propext`, `Quot.sound` |
 | `perSenderGroupAcceptsUpTo_max` | `GroupAuth/Controls.lean` | `propext` |
 
 - **`perTxn_sound`, `perSenderGroup_sound`:** the two theorems. The comparison
   is in their hypotheses: `Common` is what both need, `PerSenderGroupChain`
   what the group program needs beyond it, and `PerSenderGroupSigner` its
-  counterpart of `PerTxnSigner`. The TEAL signature verifier is the same
-  function, `Env.verify`, in both, so its soundness, part of
+  counterpart of `PerTxnSigner`. Of Algorand's group rules, `perTxn_sound`
+  takes `Env.accepts` and `perSenderGroup_sound` only `Env.authorized`,
+  without the rule against a transaction twice. The TEAL signature verifier
+  is the same function, `Env.verify`, in both, so its soundness, part of
   `Common.unforgeable`, cancels out.
+- **`leader_covers_sender`:** the step both group theorems end in. Once the
+  sender's first position runs the program, its signature covers every
+  position from the sender. A later copy of the leader's transaction can't
+  pass for the signed position: the leader's mask holds its bit, and S1 keeps
+  the signed position's own bit clear.
+- **`protected_at_entry`:** for an account the program authorizes when the
+  group starts, every position from it is approved, those authorized another
+  way after a rekey included. In place of `PerSenderGroupChain` it takes
+  `GroupMsgBinding`, `ProgramProtection` of that program's address alone, and
+  a stable authorizer for the account while other senders transact.
 - **`testBit_chainMask`, `chainMask_lt`:** the mask loop, over the natural
   numbers, sets bit `j` exactly for each position after the leader from its
   sender, and stays below `2 ^ size`.
@@ -56,8 +71,12 @@ under `K`, in that group.**
 - **`dyn_moves`:** in that group the authorizers move. An account is rekeyed
   out, one closes, an application moves an account it holds onto the key, two
   accounts run the key's programs, and a transaction is authorized natively.
+- **`local_protection_witness`:** `protected_at_entry` applied to a composed
+  program in a model where an unrelated application's address can be signed
+  for natively, so `PerSenderGroupChain` fails.
 - **The negative controls:** each is a model that meets every other
-  assumption, in which the chain accepts a position the signer never approved.
+  assumption, in which the chain accepts a position the signer never approved;
+  some use groups consensus refuses.
   - **`mask_clause_needed`:** the signer approves each leader and not the
     positions in its mask.
   - **`auth_stable_needed`:** an account's authorizer moves onto the program
@@ -68,8 +87,10 @@ under `K`, in that group.**
   - **`group_id_clause_needed`:** the signer signs for a position of a larger
     group without its group ID. That TxID covers the transaction alone, so the
     chain accepts the transaction sent alone, which the signer never approved.
-  - **`distinct_needed`:** the same transaction twice. One TxID names both
-    positions.
+  - **`clear_bit_needed_without_distinct`:** the same transaction twice, and
+    a signer that sets the signed position's own bit. The message it signs for
+    position 1 is the one position 0 verifies. Algorand's rule against a
+    transaction twice would stop it too.
   - **`size_guard_needed`:** a leader that accepts a group of 65 from one
     account. Its uint64 mask leaves out position 64, so a signer that approved
     the leader and every position in the mask leaves 64 unapproved, and the
@@ -86,27 +107,37 @@ beyond Lean's standard `propext`, `Classical.choice` and `Quot.sound`.
 Each is a field of a structure the theorems take as a hypothesis; none is a
 global axiom. `Common`, `PerTxnSigner` and `PerSenderGroupSigner` are stated
 for the one key `K` the theorem is about; `PerSenderGroupChain` holds over the
-whole environment. `SPEC.md` section 6 explains them.
+whole environment, and `ProgramProtection` of one program's address. They
+idealize the hashes and signatures, as `SPEC.md` section 7.3 says; section 6
+explains them.
 
 | `SPEC.md` | Lean |
 |---|---|
 | Unforgeability | `Common.unforgeable` |
 | TxID collision resistance | `Common.txid_cr` |
 | Collision resistance across domains | no field of its own: it lets a signer that signs other hashes with `K` meet the last branch of `PerTxnSigner.signs_approved` and of `PerSenderGroupSigner.signs_approved` |
-| Group-auth message collision resistance | `PerSenderGroupChain.groupMsg_inj` |
+| Group-auth message collision resistance | `PerSenderGroupChain.groupMsg_inj`, a `GroupMsgBinding` |
+| The program's own address, for an account under it when the group starts | `ProgramProtection` |
 | Program-address collision resistance | `PerSenderGroupChain.progAddr_inj` |
 | No native authorization for a program's address | `PerSenderGroupChain.native_not_prog` |
 | Programs and applications apart | `PerSenderGroupChain.prog_not_app`, `PerSenderGroupChain.native_not_app` |
 | A stable authorizer | `PerSenderGroupChain.auth_stable` |
 | S1, S2 and S3 | `PerSenderGroupSigner.signs_approved` |
 | The per-transaction signer | `PerTxnSigner.signs_approved` |
-| Algorand's acceptance of a group | `Env.accepts` |
+| Algorand's acceptance of a group | `Env.accepts`; the group theorems take `Env.authorized` |
 
 `Env.accepts` holds the chain's group rules: a group ID on every group of more
 than one (`grouped`), no transaction twice (`distinct`), and each position's
 program accepting it with its authorizer its sender's in the state the earlier
-positions leave (`positions`). `Group.grouped` also tells a lone transaction
-sent ungrouped from one sent as a group of one: their TxIDs differ.
+positions leave (`positions`). `Env.authorized` is the first and last, and
+`hacc.toauthorized` gets it from `hacc : Env.accepts …`. `Group.grouped` also
+tells a lone transaction sent ungrouped from one sent as a group of one: their
+TxIDs differ.
+
+`PerSenderGroupSigner` takes three consequences of S1: the signer approved the
+signed position, left its bit clear, and approved every position whose bit is
+set. That it builds the mask from what it approved, as S1 requires, is the
+signer's to show.
 
 ## The program in the model
 
@@ -144,8 +175,8 @@ always fits; the lemma needs only 64, so the bound leaves room.
 - **`GroupAuth/Chain.lean`:** Algorand's acceptance of a group, and the
   programs.
 - **`GroupAuth/Outcome.lean`:** the check's decision at a position.
-- **`GroupAuth/Soundness.lean`:** the assumptions and the two theorems.
-- **`GroupAuth/Witness.lean`:** the consistency witness.
+- **`GroupAuth/Soundness.lean`:** the assumptions and the theorems.
+- **`GroupAuth/Witness.lean`:** the consistency witnesses.
 - **`GroupAuth/Controls.lean`:** the negative controls.
 - **`GroupAuth/Axioms.lean`:** the pinned axioms.
 - **`Vectors.lean`:** prints `vectors/perSenderGroup.json`.

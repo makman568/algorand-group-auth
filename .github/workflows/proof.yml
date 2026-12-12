@@ -49,3 +49,26 @@ jobs:
         run: |
           lake env lean --run Vectors.lean > "$RUNNER_TEMP/perSenderGroup.json"
           diff -u ../vectors/perSenderGroup.json "$RUNNER_TEMP/perSenderGroup.json"
+
+  avm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: algorand/go-algorand
+          ref: 68e036affd9e62d0a64dcdb3f252eb0ee2e052d3
+          path: go-algorand
+          persist-credentials: false
+
+      - name: Build the evaluator's libsodium dependency
+        working-directory: go-algorand/crypto/libsodium-fork
+        run: |
+          ./autogen.sh
+          ./configure --disable-shared --prefix="$GITHUB_WORKSPACE/go-algorand/crypto/libs/linux/amd64"
+          make -j"$(nproc)"
+          make install
+
+      - name: Run the reference TEAL against the Lean vectors
+        working-directory: go-algorand
+        run: go test -count=1 -v "$GITHUB_WORKSPACE/test/avm_test.go"

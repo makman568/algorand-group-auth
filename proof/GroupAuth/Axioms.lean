@@ -20,6 +20,14 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms perSenderGroup_sound
 
+/-- info: 'GroupAuth.leader_covers_sender' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms leader_covers_sender
+
+/-- info: 'GroupAuth.protected_at_entry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms protected_at_entry
+
 /-- info: 'GroupAuth.testBit_chainMask' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms testBit_chainMask
@@ -52,6 +60,10 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms Witness.dyn_moves
 
+/-- info: 'GroupAuth.Witness.local_protection_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Witness.local_protection_witness
+
 /-- info: 'GroupAuth.Controls.mask_clause_needed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Controls.mask_clause_needed
@@ -68,9 +80,9 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms Controls.group_id_clause_needed
 
-/-- info: 'GroupAuth.Controls.distinct_needed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'GroupAuth.Controls.clear_bit_needed_without_distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Controls.distinct_needed
+#print axioms Controls.clear_bit_needed_without_distinct
 
 /-- info: 'GroupAuth.Controls.size_guard_needed' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in

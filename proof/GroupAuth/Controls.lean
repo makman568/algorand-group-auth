@@ -4,7 +4,8 @@ import GroupAuth.Witness
 # perSenderGroup's assumptions are needed
 
 Each control drops one of the assumptions `perSenderGroup_sound` uses, keeps every other in
-full, and shows a perSenderGroup position the chain accepts and the signer never approved:
+full, and shows a perSenderGroup position the chain accepts and the signer never approved;
+some use groups consensus refuses:
 
 * `mask_clause_needed`: the mask clause of `PerSenderGroupSigner`;
 * `auth_stable_needed`: `PerSenderGroupChain.auth_stable`;
@@ -12,7 +13,8 @@ full, and shows a perSenderGroup position the chain accepts and the signer never
   more than one transaction;
 * `group_id_clause_needed`: the group-ID clause of `PerSenderGroupSigner` (S2),
   with the chain's `accepts.grouped` kept;
-* `distinct_needed`: `accepts.distinct`;
+* `clear_bit_needed_without_distinct`: the clear own bit of
+  `PerSenderGroupSigner`, where a transaction may appear twice;
 * `size_guard_needed`: the leader's size check, `G.size ≤ maxGroup`.
 
 Each reuses `GroupAuth.Witness`'s model, with its own ledger, group or signer.
@@ -35,7 +37,8 @@ theorem mask_clause_needed :
     Common E Sleaders 0 ∧ PerSenderGroupChain E ∧
       (∀ m, Sleaders.signed 0 m →
         (∃ G l M, (1 < G.size → G.grouped = true) ∧ l < G.size ∧
-          m = E.groupMsg (E.txid G l) M ∧ Sleaders.approved 0 G l) ∨
+          m = E.groupMsg (E.txid G l) M ∧ Sleaders.approved 0 G l ∧
+          M.toNat.testBit l = false) ∨
         ∀ t M, m ≠ E.groupMsg t M) ∧
       E.accepts s0 G0 L0 ∧ 1 < G0.size ∧ L0 1 = .lsig (.perSenderGroup 0 0) 0 ∧
       ¬ Sleaders.approved 0 G0 1 := by
@@ -44,9 +47,9 @@ theorem mask_clause_needed :
   intro m ⟨_, hm⟩
   refine Or.inl ?_
   rcases hm with rfl | rfl | rfl
-  · exact ⟨G0, 0, 34, fun _ => rfl, by decide, rfl, rfl, rfl, Or.inl rfl⟩
-  · exact ⟨G0, 2, 64, fun _ => rfl, by decide, rfl, rfl, rfl, Or.inr (Or.inl rfl)⟩
-  · exact ⟨G0, 4, 0, fun _ => rfl, by decide, rfl, rfl, rfl, Or.inr (Or.inr rfl)⟩
+  · exact ⟨G0, 0, 34, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, Or.inl rfl⟩, by decide⟩
+  · exact ⟨G0, 2, 64, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, Or.inr (Or.inl rfl)⟩, by decide⟩
+  · exact ⟨G0, 4, 0, fun _ => rfl, by decide, rfl, ⟨rfl, rfl, Or.inr (Or.inr rfl)⟩, by decide⟩
 
 /-! ## A stable authorizer -/
 
@@ -90,7 +93,7 @@ theorem auth_stable_needed :
   refine ⟨⟨fun _ _ h => (of_decide_eq_true (p := False) h).elim, env_txid_cr _ _⟩,
     ⟨fun _ h => Or.inr fun _ _ => h.elim⟩, hch.groupMsg_inj, hch.progAddr_inj,
     hch.native_not_prog, hch.prog_not_app, hch.native_not_app, ?_, by decide, rfl, id⟩
-  refine ⟨fun _ => rfl, fun i j hi hj h => G1_distinct i hi j hj h, ?_⟩
+  refine ⟨⟨fun _ => rfl, ?_⟩, fun i j hi hj h => G1_distinct i hi j hj h⟩
   intro i hi
   have hi : i < 2 := hi
   rcases i with _ | _ | i
@@ -145,7 +148,7 @@ theorem grouped_needed :
     fun ⟨_, h, _⟩ => absurd h (by decide)⟩
   · constructor
     intro m ⟨_, hm⟩
-    refine Or.inl ⟨Glone, 0, 0, fun h => absurd h (by decide), by decide, hm, ⟨rfl, rfl, rfl⟩, ?_⟩
+    refine Or.inl ⟨Glone, 0, 0, fun h => absurd h (by decide), by decide, hm, ⟨rfl, rfl, rfl⟩, by decide, ?_⟩
     intro j hj
     rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_testBit] at hj
     cases hj
@@ -175,7 +178,8 @@ theorem group_id_clause_needed :
     Common Elone Spair 0 ∧ PerSenderGroupChain Elone ∧
       (∀ m, Spair.signed 0 m →
         (∃ G l M, l < G.size ∧ m = Elone.groupMsg (Elone.txid G l) M ∧
-          Spair.approved 0 G l ∧ ∀ j, M.toNat.testBit j = true → Spair.approved 0 G j) ∨
+          Spair.approved 0 G l ∧ M.toNat.testBit l = false ∧
+          ∀ j, M.toNat.testBit j = true → Spair.approved 0 G j) ∨
         ∀ t M, m ≠ Elone.groupMsg t M) ∧
       Elone.accepts s0 Glone Llone ∧ 0 < Glone.size ∧
       Llone 0 = .lsig (.perSenderGroup 0 0) 0 ∧ ¬ Spair.approved 0 Glone 0 := by
@@ -183,20 +187,20 @@ theorem group_id_clause_needed :
     perSenderGroupChain signedLone, ?_, ?_, by decide, rfl,
     fun ⟨_, h, _⟩ => absurd h (by decide)⟩
   · intro m ⟨_, hm⟩
-    refine Or.inl ⟨Gbad, 0, 0, by decide, hm, ⟨rfl, rfl, rfl⟩, ?_⟩
+    refine Or.inl ⟨Gbad, 0, 0, by decide, hm, ⟨rfl, rfl, rfl⟩, by decide, ?_⟩
     intro j hj
     rw [show (0 : UInt64).toNat = 0 from rfl, Nat.zero_testBit] at hj
     cases hj
-  · refine ⟨fun h => absurd h (by decide), ?_, ?_⟩
-    · intro i j hi hj _
-      have hi : i < 1 := hi
-      have hj : j < 1 := hj
-      omega
+  · refine ⟨⟨fun h => absurd h (by decide), ?_⟩, ?_⟩
     · intro i hi
       have hi : i < 1 := hi
       obtain rfl : i = 0 := by omega
       exact ⟨⟨leads Elone Glone 0 (by decide) (by decide) 0 (by decide) 0 0
         (env_verify _ _ _ _ _ ⟨rfl, rfl⟩), Or.inl rfl⟩, by decide⟩
+    · intro i j hi hj _
+      have hi : i < 1 := hi
+      have hj : j < 1 := hj
+      omega
 
 /-! ## Distinct transactions -/
 
@@ -218,18 +222,22 @@ def Sdup : Signer Edup where
   approved K G j := K = 0 ∧ G = Gdup ∧ j = 1
   signed := signedDup
 
-/-- Without distinct transactions, one TxID names two positions: a message
-signed for one position's approval is accepted at another. -/
-theorem distinct_needed :
-    Common Edup Sdup 0 ∧ PerSenderGroupChain Edup ∧ PerSenderGroupSigner Edup Sdup 0 ∧
-      (1 < Gdup.size → Gdup.grouped = true) ∧
-      (∀ i, i < Gdup.size → Edup.authAccepts Gdup i (.lsig (.perSenderGroup 0 0) 0) ∧
-        Edup.authorizer (.lsig (.perSenderGroup 0 0) 0) = Edup.auth (Edup.stateAt s0 Gdup i) (Gdup.sender i)) ∧
-      Gdup.txn 0 = Gdup.txn 1 ∧ ¬ Sdup.approved 0 Gdup 0 := by
+/-- Without the clear own bit, and with the same transaction twice, which
+Algorand refuses: the signer approves position 1 alone and signs its message
+with bit 1 set, which position 0 also verifies. -/
+theorem clear_bit_needed_without_distinct :
+    Common Edup Sdup 0 ∧ PerSenderGroupChain Edup ∧
+      (∀ m, Sdup.signed 0 m →
+        (∃ G l M, (1 < G.size → G.grouped = true) ∧ l < G.size ∧
+          m = Edup.groupMsg (Edup.txid G l) M ∧ Sdup.approved 0 G l ∧
+          ∀ j, M.toNat.testBit j = true → Sdup.approved 0 G j) ∨
+        ∀ t M, m ≠ Edup.groupMsg t M) ∧
+      Edup.authorized s0 Gdup (fun _ => .lsig (.perSenderGroup 0 0) 0) ∧
+      Gdup.txn 0 = Gdup.txn 1 ∧
+      ¬ Sdup.approved 0 Gdup 0 := by
   refine ⟨⟨fun m _ h => of_decide_eq_true (p := signedDup 0 m) h, env_txid_cr _ _⟩,
-    perSenderGroupChain signedDup, ?_, fun _ => rfl, ?_, rfl, fun ⟨_, _, h⟩ => by omega⟩
-  · constructor
-    intro m ⟨_, hm⟩
+    perSenderGroupChain signedDup, ?_, ⟨fun _ => rfl, ?_⟩, rfl, fun ⟨_, _, h⟩ => by omega⟩
+  · intro m ⟨_, hm⟩
     refine Or.inl ⟨Gdup, 1, 2, fun _ => rfl, by decide, hm, ⟨rfl, rfl, rfl⟩, ?_⟩
     intro j hj
     have := testBit_below 2 2 (by decide) (fun j => j = 1) (by decide) j hj
@@ -308,7 +316,7 @@ theorem size_guard_needed :
     fun i j hi hj h => distinct65 i hi j hj h, ?_, by decide, fun ⟨_, _, h⟩ => by omega⟩
   · constructor
     intro m ⟨_, hm⟩
-    refine Or.inl ⟨G65, 0, M65, fun _ => rfl, by decide, hm, ⟨rfl, rfl, by decide⟩, ?_⟩
+    refine Or.inl ⟨G65, 0, M65, fun _ => rfl, by decide, hm, ⟨rfl, rfl, by decide⟩, by decide, ?_⟩
     intro j hj
     have := testBit_below M65.toNat 64 (by decide) (fun j => j < 64) (fun _ h _ => h) j hj
     exact ⟨rfl, rfl, this⟩
