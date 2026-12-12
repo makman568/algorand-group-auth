@@ -7,9 +7,12 @@ that it is as sound as one signature per transaction, and conformance vectors.
 It is for accounts whose signatures are large, such as hash-based
 post-quantum signatures of several kilobytes. With one signature per
 transaction, two transactions from such an account fill a 16-transaction
-group. With one per group, the account's first transaction in the group, the
-leader, verifies a signature over its own transaction ID and the positions of
-the account's later transactions, and each later one, a follower, checks only
+group. This scheme needs one signature from the account per group, however
+many transactions it sends there. It rests on two things Algorand provides:
+a LogicSig program can read every transaction in its group, and a group is
+accepted or refused as a whole. The account's first transaction in the group,
+the leader, verifies a signature over its own transaction ID and the positions
+of the account's later transactions; each later one, a follower, checks only
 that no earlier transaction from the account rekeys or closes it.
 
 ## Contents
