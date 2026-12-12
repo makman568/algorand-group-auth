@@ -56,10 +56,11 @@ under `K`, in that group.**
 - **`one_signing_at_entry`:** for the same account, one signing approved
   every position from it. It takes the group-auth messages signed with `K`,
   each with the positions approved for it (`Signing`), and premises about one
-  execution: each signing meets S1 and S2, and the digests the group's
-  leaders verify were signed, are apart from the other messages and bind
-  their TxIDs and groups (`Execution`); the ledger premises concern only the
-  positions up to the account's first (`AtEntry`). `protected_at_entry`
+  execution. Each signing meets the required consequences of S1 and S2,
+  and the digests the group's leaders verify were signed, are apart from
+  the other messages and bind their TxIDs and groups (`Execution`). The
+  ledger premises concern only the positions up to the account's first
+  (`AtEntry`). `protected_at_entry`
   names no signing, and its cryptographic premises hold of every message.
 - **`testBit_chainMask`, `chainMask_lt`:** the mask loop, over the natural
   numbers, sets bit `j` exactly for each position after the leader from its
