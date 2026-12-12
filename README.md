@@ -7,7 +7,7 @@ that it is as sound as one signature per transaction, and conformance vectors.
 It is for accounts whose signatures are large, such as hash-based
 post-quantum signatures of several kilobytes. With one signature per
 transaction, two transactions from such an account fill a 16-transaction
-group. This scheme needs one signature from the account per group, however
+group. To get around this limit, this scheme instead needs only one signature from the account per group, however
 many transactions it sends there. It rests on two things Algorand provides:
 a LogicSig program can read every transaction in its group, and a group is
 accepted or refused as a whole. The account's first transaction in the group,
