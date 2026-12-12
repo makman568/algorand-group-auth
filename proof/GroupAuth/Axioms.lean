@@ -28,6 +28,10 @@ namespace GroupAuth
 #guard_msgs in
 #print axioms protected_at_entry
 
+/-- info: 'GroupAuth.one_signing_at_entry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms one_signing_at_entry
+
 /-- info: 'GroupAuth.testBit_chainMask' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms testBit_chainMask
@@ -63,6 +67,10 @@ namespace GroupAuth
 /-- info: 'GroupAuth.Witness.local_protection_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Witness.local_protection_witness
+
+/-- info: 'GroupAuth.Witness.one_signing_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Witness.one_signing_witness
 
 /-- info: 'GroupAuth.Controls.mask_clause_needed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

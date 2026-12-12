@@ -216,3 +216,59 @@ func TestSingletonBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestSenderPlacements(t *testing.T) {
+	// With no rekeys or close-outs, a position's decision reads of the other
+	// senders only whether each is its own, so two senders cover every
+	// placement. Each nonempty set of positions in a full group is the first
+	// sender's: its least position leads, and the rest are its mask.
+	key := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+	code := assemble(t, 13, key.Public().(ed25519.PublicKey))
+	params := config.Consensus[protocol.ConsensusV42]
+	n := params.MaxTxGroupSize
+	leaders, followers, maxLeader, maxFollower := 0, 0, 0, 0
+	for set := 1; set < 1<<n; set++ {
+		g := group{Senders: make([]int, n), Rekeys: make([]int, n), Closes: make([]int, n), Outcomes: make([]string, n)}
+		leader := -1
+		for i := range n {
+			g.Senders[i] = 2
+			if set&(1<<i) != 0 {
+				g.Senders[i] = 1
+				g.Outcomes[i] = "follower"
+				if leader < 0 {
+					leader = i
+					g.Outcomes[i] = "leader"
+				}
+			}
+		}
+		txns := g.transactions(code, true)
+		msg := message(txns[leader].Txn.ID(), uint64(set&^(1<<leader)))
+		txns[leader].Lsig.Args = [][]byte{ed25519.Sign(key, msg[:])}
+		ep := logic.NewSigEvalParams(txns, &params, &logic.NoHeaderLedger{})
+		for i, outcome := range g.Outcomes {
+			if outcome == "" {
+				continue
+			}
+			ok, cx, err := logic.EvalSignatureFull(i, ep)
+			if !ok || err != nil {
+				t.Fatalf("set %#x position %d (%s) accepted=%v err=%v", set, i, outcome, ok, err)
+			}
+			if cx.Cost() != g.cost(i) {
+				t.Fatalf("set %#x position %d cost %d want %d", set, i, cx.Cost(), g.cost(i))
+			}
+			if outcome == "leader" {
+				leaders++
+				maxLeader = max(maxLeader, cx.Cost())
+			} else {
+				followers++
+				maxFollower = max(maxFollower, cx.Cost())
+			}
+		}
+	}
+	t.Logf("%d leaders, %d followers, highest costs %d and %d", leaders, followers, maxLeader, maxFollower)
+	// 2^16 - 1 sets with 16 * 2^15 positions among them. The highest leader
+	// cost is section 4.4's 378 plus the verifier's 1,902.
+	if leaders != 65535 || followers != 458753 || maxLeader != 2280 || maxFollower != 399 {
+		t.Fatal("unexpected placement counts or costs")
+	}
+}

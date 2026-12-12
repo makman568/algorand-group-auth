@@ -1,4 +1,4 @@
-import GroupAuth.Soundness
+import GroupAuth.Execution
 
 /-!
 # The assumptions hold together
@@ -23,7 +23,9 @@ The ledger state is each account's authorizer, and it moves within the group
   plain perSenderGroup program, and leads at 4.
 
 The signer approved every perSenderGroup position and signed each leader's message.
-`GroupAuth.Controls` reuses this model.
+`one_signing_witness` lists those signings, one per leader, and meets
+`one_signing_at_entry`'s hypotheses for account 24. `GroupAuth.Controls`
+reuses this model.
 -/
 
 namespace GroupAuth.Witness
@@ -373,5 +375,57 @@ theorem local_protection_witness :
   · decide
   · intro s j _ hna hne
     exact ch.auth_stable s G0 j _ hna (fun h => hne h.1)
+
+/-! ## One signing in one execution -/
+
+/-- The group-auth messages signed with key 0, each with the positions the
+signer approved for it. -/
+def signings0 : List Signing :=
+  [⟨G0, 0, 34, [0, 1, 5]⟩, ⟨G0, 2, 64, [2, 6]⟩, ⟨G0, 4, 0, [4]⟩]
+
+theorem signings0_valid : ∀ q ∈ signings0, q.Valid := by
+  intro q hq
+  rcases List.mem_cons.1 hq with rfl | hq
+  · exact ⟨fun _ => rfl, by decide, by decide, by decide,
+      testBit_below 34 6 (by decide) _ (by decide)⟩
+  rcases List.mem_cons.1 hq with rfl | hq
+  · exact ⟨fun _ => rfl, by decide, by decide, by decide,
+      testBit_below 64 7 (by decide) _ (by decide)⟩
+  rcases List.mem_cons.1 hq with rfl | hq
+  · exact ⟨fun _ => rfl, by decide, by decide, by decide,
+      testBit_below 0 1 (by decide) _ (by decide)⟩
+  nomatch hq
+
+theorem execution0 (h : Nat) : Execution E G0 L0 0 h signings0 [] where
+  valid := signings0_valid
+  unforged i m := fun ⟨_, _, _, _, _, _, hv⟩ => by
+    rcases (of_decide_eq_true hv : signed0 0 _).2 with eq | eq | eq <;> rw [eq] <;> decide
+  apart _ _ _ hm := nomatch hm
+  msg_binding _ _ _ _ _ eq := Msg.grp.inj eq
+  txid_binding _ _ seen q hq hwf hwf' eq :=
+    env_txid_cr step signed0 q.group q.pos G0 _ hwf' hwf (signings0_valid q hq).pos_lt seen.1 eq
+
+/-- `one_signing_at_entry`'s hypotheses hold for account 24, under the composed
+program when the group starts: account 12's transactions come first, then 24
+leads at 2 and closes out at 6. One signing approved both. -/
+theorem one_signing_witness :
+    E.authorized s0 G0 L0 ∧ Execution E G0 L0 0 1 signings0 [] ∧
+      AtEntry E s0 G0 L0 (.perSenderGroup 0 1) 24 ∧
+      ∃ q ∈ signings0, q.group = G0 ∧ 2 ∈ q.approved ∧ 6 ∈ q.approved := by
+  have ch := perSenderGroupChain signed0
+  have hp : ProgramProtection E (.perSenderGroup 0 1) :=
+    ⟨fun q => ch.progAddr_inj q _, ch.native_not_prog _, ch.prog_not_app _⟩
+  have he : AtEntry E s0 G0 L0 (.perSenderGroup 0 1) 24 := by
+    refine ⟨by decide, ?_, ?_⟩
+    · intro j _ others at_j
+      rw [Env.stateAt, ch.auth_stable _ G0 j 24 (by rw [at_j]; exact hp.noApp)
+        (fun h => others j (Nat.le_refl j) h.1)]
+      exact at_j
+    · intro j hj _ _ heq
+      exact authorizer_prog E G0 j (L0 j) _ hp (accepted.positions j hj).1 heq
+  obtain ⟨q, hq, hg, -, -, all⟩ := one_signing_at_entry E s0 G0 L0 0 1 signings0 []
+    24 accepted.toauthorized (execution0 1) he ⟨2, by decide, rfl⟩
+  exact ⟨accepted.toauthorized, execution0 1, he, q, hq, hg, all 2 (by decide) rfl,
+    all 6 (by decide) rfl⟩
 
 end GroupAuth.Witness

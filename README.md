@@ -39,7 +39,9 @@ per-transaction signing doesn't: an account's authorizer changes within a
 group only through a rekey or close-out from it, or through the application
 that holds it. For an account already under the program when the group
 starts, the address assumptions shrink to the program's own address, and
-every transaction from the account in the group is one the signer approved.
+every top-level transaction from the account in the group is one the signer
+approved. If the account sends in the group, a further theorem shows one
+signing approved them all, from premises about that execution alone.
 `SPEC.md` section 7 states what is and isn't covered, and how to check a
 program's address for a post-quantum deployment.
 

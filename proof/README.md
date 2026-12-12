@@ -16,6 +16,7 @@ under `K`, in that group.**
 | `perSenderGroup_sound` | `GroupAuth/Soundness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `leader_covers_sender` | `GroupAuth/Soundness.lean` | `propext`, `Quot.sound` |
 | `protected_at_entry` | `GroupAuth/Soundness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
+| `one_signing_at_entry` | `GroupAuth/Execution.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `testBit_chainMask` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
 | `chainMask_lt` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
 | `chainMaskU64_toNat` | `GroupAuth/Mask.lean` | `propext`, `Quot.sound` |
@@ -25,6 +26,7 @@ under `K`, in that group.**
 | `perSenderGroup_assumptions_consistent` | `GroupAuth/Witness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `dyn_moves` | `GroupAuth/Witness.lean` | `propext` |
 | `local_protection_witness` | `GroupAuth/Witness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
+| `one_signing_witness` | `GroupAuth/Witness.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `mask_clause_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `auth_stable_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
 | `grouped_needed` | `GroupAuth/Controls.lean` | `propext`, `Classical.choice`, `Quot.sound` |
@@ -51,6 +53,14 @@ under `K`, in that group.**
   way after a rekey included. In place of `PerSenderGroupChain` it takes
   `GroupMsgBinding`, `ProgramProtection` of that program's address alone, and
   a stable authorizer for the account while other senders transact.
+- **`one_signing_at_entry`:** for the same account, one signing approved
+  every position from it. It takes the group-auth messages signed with `K`,
+  each with the positions approved for it (`Signing`), and premises about one
+  execution: each signing meets S1 and S2, and the digests the group's
+  leaders verify were signed, are apart from the other messages and bind
+  their TxIDs and groups (`Execution`); the ledger premises concern only the
+  positions up to the account's first (`AtEntry`). `protected_at_entry`
+  names no signing, and its cryptographic premises hold of every message.
 - **`testBit_chainMask`, `chainMask_lt`:** the mask loop, over the natural
   numbers, sets bit `j` exactly for each position after the leader from its
   sender, and stays below `2 ^ size`.
@@ -74,6 +84,10 @@ under `K`, in that group.**
 - **`local_protection_witness`:** `protected_at_entry` applied to a composed
   program in a model where an unrelated application's address can be signed
   for natively, so `PerSenderGroupChain` fails.
+- **`one_signing_witness`:** `one_signing_at_entry`'s hypotheses hold in the
+  witness's execution for an account under a composed program that another
+  sender's transactions precede, and one signing approved both of its
+  positions.
 - **The negative controls:** each is a model that meets every other
   assumption, in which the chain accepts a position the signer never approved;
   some use groups consensus refuses.
@@ -109,7 +123,9 @@ global axiom. `Common`, `PerTxnSigner` and `PerSenderGroupSigner` are stated
 for the one key `K` the theorem is about; `PerSenderGroupChain` holds over the
 whole environment, and `ProgramProtection` of one program's address. They
 idealize the hashes and signatures, as `SPEC.md` section 7.3 says; section 6
-explains them.
+explains them. `Execution` and `AtEntry`, which `one_signing_at_entry` takes
+instead, are stated only of one group's execution, so a real scheme can meet
+them.
 
 | `SPEC.md` | Lean |
 |---|---|
@@ -125,6 +141,7 @@ explains them.
 | S1, S2 and S3 | `PerSenderGroupSigner.signs_approved` |
 | The per-transaction signer | `PerTxnSigner.signs_approved` |
 | Algorand's acceptance of a group | `Env.accepts`; the group theorems take `Env.authorized` |
+| The premises about one execution (section 7.1) | `Execution`, `AtEntry` |
 
 `Env.accepts` holds the chain's group rules: a group ID on every group of more
 than one (`grouped`), no transaction twice (`distinct`), and each position's
@@ -142,7 +159,7 @@ signer's to show.
 ## The program in the model
 
 `Prog.perTxn K host` and `Prog.perSenderGroup K host` are a key's programs: the
-signature check, then a composition's rules, `Env.hostOk`, which no proof
+program's check, then a composition's rules, `Env.hostOk`, which no proof
 needs. The group check, `Env.perSenderGroupAccepts`, is built from two
 transcriptions of the reference program:
 
@@ -176,6 +193,8 @@ always fits; the lemma needs only 64, so the bound leaves room.
   programs.
 - **`GroupAuth/Outcome.lean`:** the check's decision at a position.
 - **`GroupAuth/Soundness.lean`:** the assumptions and the theorems.
+- **`GroupAuth/Execution.lean`:** one signing, from premises about one
+  execution.
 - **`GroupAuth/Witness.lean`:** the consistency witnesses.
 - **`GroupAuth/Controls.lean`:** the negative controls.
 - **`GroupAuth/Axioms.lean`:** the pinned axioms.

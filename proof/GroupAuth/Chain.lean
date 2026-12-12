@@ -20,7 +20,7 @@ go-algorand's:
   transactions leave (`ledger/eval/eval.go`).
 
 The programs are a key's perTxn and perSenderGroup programs, each the plain program or a
-composed one: the signature check, then the composition's own rules, such as
+composed one: the program's check, then the composition's own rules, such as
 spending limits or a second signature. The plain program is a composition
 with no rules. The perSenderGroup check is the reference program in `SPEC.md`.
 -/

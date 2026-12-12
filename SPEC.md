@@ -120,6 +120,11 @@ one, which signs every transaction. **perTxn** represents the original
 per-transaction signing scheme; **perSenderGroup** represents the new
 per-sender-per-group signing scheme.
 
+A group's transactions are its top-level transactions, its positions. Inner
+transactions are part of the ledger effects of the application call that
+issues them; the theorems make no claim that the signer approved them, such as
+those an application sends from an account rekeyed to it earlier in the group.
+
 ## 2. Parameters
 
 A deployment fixes:
@@ -194,8 +199,11 @@ Examples, with `TAG = "EXAMPLE_GROUP_AUTH_V1"` (21 bytes):
 ## 4. Programs
 
 A key `K` has a per-transaction program and a group program. Each is either
-*plain*, the signature check alone, or *composed*: the signature check, then
+*plain*, its check alone (section 4.1 or 4.2), or *composed*: that check, then
 rules of the composition's own, such as spending limits or a second signature.
+A composed program MUST accept only where its check accepts, on every path:
+for the group program, the leader check at a leader and the follower check at
+a follower.
 A program's address is `SHA512/256("Program" || bytecode)`. It authorizes its
 own account and any account rekeyed to it.
 
@@ -560,6 +568,8 @@ key `K`'s program is one the signer approved under `K`, in that group.**
   transaction twice.
 - `protected_at_entry`, the group program for an account it already
   authorizes when the group starts, from fewer assumptions (below).
+- `one_signing_at_entry`, the same account, with one signing approving every
+  transaction from it and premises about one execution only (below).
 
 The conclusion is the same, so the group program is as sound as the
 per-transaction one under those assumptions. A composition's rules only add
@@ -610,6 +620,39 @@ TxIDs, and the chain's group-ID and position rules, that needs only:
 It assumes nothing of any other program's or application's address. An
 account moved onto the program during the group is outside it; the general
 theorem covers that case.
+
+**One signing, in one execution.** `protected_at_entry` concludes that the
+signer approved each transaction, not that one signing did: a signer that
+approved a group's transactions across two signings meets its premises. Its
+cryptographic premises are also idealized, holding of every message (section
+7.3). `one_signing_at_entry` takes instead the group-auth messages signed with
+`K`, each with the positions the signer approved for it, every other message
+signed with `K`, and premises about one execution:
+
+- each signing meets these consequences of S1 and S2: it approved its own
+  position, left its bit clear, approved every position whose bit is set, and
+  is for a group that carries its group ID if it holds more than one
+  transaction;
+- each digest a leader under the program verifies is one of those messages
+  and no other message signed with `K`; it binds the TxID and mask of any
+  signing whose message it equals, and that TxID binds the transaction and
+  group;
+- the account is under the program when the group starts, other senders'
+  transactions leave it there until its first, and at its first, the
+  authorization used for the program's address is that program.
+
+It concludes, for an account with a transaction in the group, that one
+signing, for that group at the account's first transaction, approved every
+transaction from the account. Only the signed digest and the bindings are
+cryptographic premises, and a real scheme meets them unless a forgery or a
+collision occurs among the digests this execution compares. That no other
+message signed with `K` is a leader's digest follows from S3, which rests on
+collision resistance across domains for other hashes signed with `K`; an
+interface that signs such a digest's bytes breaks it without either event. The
+rest are the signer's and the ledger's: the signings listed must be those made
+with `K` before the group was accepted, each with the positions approved for
+it, and the ledger must meet the conditions above. The lists describe what
+happened; nothing needs to be logged.
 
 #### Post-quantum deployment
 
@@ -664,10 +707,12 @@ safe one: section 4.2 says why 63 would also serve.
   the signer signed, and the hashes never collide. Real schemes promise these
   only against bounded adversaries, up to a small chance of failure, so for a
   deployment the theorem holds of each execution with no forgery, no
-  collision and no other authorization for the program's address. The proof
-  gives no security level, bound or reduction for those events. The ledger
-  enters the model only through `Env.step`, inner transactions included; that
-  go-algorand meets section 6 rests on reading its code.
+  collision and no other authorization for the program's address.
+  `one_signing_at_entry` states that form for an account under the program
+  when the group starts. The proof gives no security level, bound or
+  reduction for those events. The ledger enters the model only through
+  `Env.step`, inner transactions included; that go-algorand meets section 6
+  rests on reading its code.
 - **The signer's implementation.** S1 to S3, and the per-transaction signer
   in section 7.1, are hypotheses of the theorems. An implementation shows it
   meets them by its own means, except that keeping its other hashes apart from
@@ -677,7 +722,9 @@ safe one: section 4.2 says why 63 would also serve.
   an honest group. A consistency witness shows the assumptions can all hold
   with a follower accepted, so the theorem isn't vacuous. A second applies
   `protected_at_entry` where an unrelated application's address can be signed
-  for natively, so the general assumptions fail.
+  for natively, so the general assumptions fail. A third meets
+  `one_signing_at_entry`'s premises for an account that other senders'
+  transactions precede.
 - **The AVM's shifts past 64.** The model of the mask in groups past 64
   follows go-algorand's `opShiftLeft`: `shl 1` drops the top bit, and a shift
   of 64 or more fails. Within `MAX_GROUP` neither arises.
@@ -743,7 +790,10 @@ leader's message over a wrong mask, which must be refused, checks that a TEAL
 v13 build's address is not a valid Ed25519 public key, and checks that a lone
 transaction's signature doesn't serve it sent the other way, ungrouped or as
 a group of one. The 52 larger groups need an evaluator without the consensus
-limit.
+limit. The vectors sample groups of 16; the test also runs every placement of
+one sender in a group of 16, each of the 65,535 nonempty sets of positions
+with the rest from a second sender and neither flag set, and checks that each
+leader and follower accepts, at the cost section 4.4 and the verifier give.
 
 ### 8.2 The proof
 
